@@ -1,17 +1,17 @@
 <?php
 /**
- * Plugin Name:       EOSITE ImageForge - Unlimited Local AVIF & WebP Optimizer
+ * Plugin Name:       ImageForge - Local AVIF & WebP Optimizer
  * Plugin URI:        https://eosite.com/open-source/
- * Description:       Unlimited zero-quota replacement for Imagify, ShortPixel & Smush. Automatically converts JPEG/PNG uploads and existing Media Library attachments to next-gen WebP and AVIF using local PHP 8.1+ GD/Imagick codecs—zero external SaaS APIs, zero monthly credits.
- * Version:           1.0.0
+ * Description:       Unlimited zero-quota replacement for Imagify, ShortPixel & Smush. Automatically converts JPEG/PNG uploads and existing Media Library attachments to next-gen WebP and AVIF using local PHP 8.1+ GD/Imagick codecs-zero external SaaS APIs, zero monthly credits.
+ * Version:           1.0.1
  * Requires at least: 6.0
  * Tested up to:      6.7
  * Requires PHP:      7.4
- * Author:            Abdullah Al Shoyeb (EOSITE)
+ * Author:            Abdullah Al Shoyeb
  * Author URI:        https://eosite.com/about/
  * License:           GPLv2 or later
  * License URI:       https://www.gnu.org/licenses/gpl-2.0.html
- * Text Domain:       eosite-local-avif-webp-optimizer
+ * Text Domain:       imageforge
  */
 
 if ( ! defined( 'ABSPATH' ) ) {
@@ -50,7 +50,7 @@ add_filter(
 			sprintf(
 				'<a href="%s">%s</a>',
 				esc_url( admin_url( 'upload.php?page=eosite-imageforge' ) ),
-				esc_html__( 'Bulk Optimizer', 'eosite-local-avif-webp-optimizer' )
+				esc_html__( 'Bulk Optimizer', 'imageforge' )
 			)
 		);
 		return $links;
@@ -259,14 +259,14 @@ add_filter(
 );
 
 /**
- * Media -> EOSITE ImageForge Admin Page + AJAX Bulk Converter.
+ * Media -> ImageForge Admin Page + AJAX Bulk Converter.
  */
 add_action(
 	'admin_menu',
 	static function () {
 		add_media_page(
-			__( 'EOSITE ImageForge', 'eosite-local-avif-webp-optimizer' ),
-			__( 'EOSITE ImageForge', 'eosite-local-avif-webp-optimizer' ),
+			__( 'ImageForge', 'imageforge' ),
+			__( 'ImageForge', 'imageforge' ),
 			'manage_options',
 			'eosite-imageforge',
 			'eosite_if_render_admin_page'
@@ -326,7 +326,7 @@ function eosite_if_render_admin_page() {
 			),
 			false
 		);
-		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'ImageForge codec settings updated.', 'eosite-local-avif-webp-optimizer' ) . '</p></div>';
+		echo '<div class="notice notice-success is-dismissible"><p>' . esc_html__( 'ImageForge codec settings updated.', 'imageforge' ) . '</p></div>';
 	}
 
 	$cfg    = eosite_if_get_settings();
@@ -335,14 +335,14 @@ function eosite_if_render_admin_page() {
 	$nonce  = wp_create_nonce( 'eosite_if_ajax' );
 	?>
 	<div class="wrap">
-		<h1><?php esc_html_e( 'EOSITE ImageForge — Unlimited Local AVIF & WebP Optimizer', 'eosite-local-avif-webp-optimizer' ); ?></h1>
+		<h1><?php esc_html_e( 'ImageForge - Unlimited Local AVIF & WebP Optimizer', 'imageforge' ); ?></h1>
 		<p>
-			<?php esc_html_e( 'Convert unlimited images locally with PHP GD / Imagick — zero API keys, zero credit quotas.', 'eosite-local-avif-webp-optimizer' ); ?>
-			<a href="https://eosite.com/tools/speed-audit/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check Page Weight & CWV ->', 'eosite-local-avif-webp-optimizer' ); ?></a>
+			<?php esc_html_e( 'Convert unlimited images locally with PHP GD / Imagick - zero API keys, zero credit quotas.', 'imageforge' ); ?>
+			<a href="https://eosite.com/tools/speed-audit/" target="_blank" rel="noopener noreferrer"><?php esc_html_e( 'Check Page Weight & CWV ->', 'imageforge' ); ?></a>
 		</p>
 
 		<div class="card" style="max-width:860px;padding:16px 20px;margin-bottom:20px;">
-			<h2><?php esc_html_e( 'Server Codec Capabilities & Savings', 'eosite-local-avif-webp-optimizer' ); ?></h2>
+			<h2><?php esc_html_e( 'Server Codec Capabilities & Savings', 'imageforge' ); ?></h2>
 			<p>
 				<strong>PHP:</strong> <?php echo esc_html( PHP_VERSION ); ?> &middot;
 				<strong>Imagick WebP:</strong> <?php echo $codecs['imagick_webp'] ? 'YES' : 'NO'; ?> &middot;
@@ -351,10 +351,10 @@ function eosite_if_render_admin_page() {
 				<strong>GD AVIF:</strong> <?php echo $codecs['gd_avif'] ? 'YES' : 'NO'; ?>
 			</p>
 			<p>
-				<strong><?php esc_html_e( 'Next-Gen Files Created:', 'eosite-local-avif-webp-optimizer' ); ?></strong> <?php echo esc_html( (string) ( $stats['files'] ?? 0 ) ); ?> &middot;
-				<strong><?php esc_html_e( 'Cumulative Payload Saved:', 'eosite-local-avif-webp-optimizer' ); ?></strong> <?php echo esc_html( size_format( (int) ( $stats['saved_bytes'] ?? 0 ) ) ); ?>
+				<strong><?php esc_html_e( 'Next-Gen Files Created:', 'imageforge' ); ?></strong> <?php echo esc_html( (string) ( $stats['files'] ?? 0 ) ); ?> &middot;
+				<strong><?php esc_html_e( 'Cumulative Payload Saved:', 'imageforge' ); ?></strong> <?php echo esc_html( size_format( (int) ( $stats['saved_bytes'] ?? 0 ) ) ); ?>
 			</p>
-			<button type="button" id="eosite-if-bulk-btn" class="button button-primary"><?php esc_html_e( 'Bulk Optimize Existing JPEG & PNG Media Library', 'eosite-local-avif-webp-optimizer' ); ?></button>
+			<button type="button" id="eosite-if-bulk-btn" class="button button-primary"><?php esc_html_e( 'Bulk Optimize Existing JPEG & PNG Media Library', 'imageforge' ); ?></button>
 			<span id="eosite-if-bulk-status" style="margin-left:12px;font-weight:600;"></span>
 		</div>
 
@@ -362,22 +362,22 @@ function eosite_if_render_admin_page() {
 			<?php wp_nonce_field( 'eosite_if_save_nonce' ); ?>
 			<table class="form-table" role="presentation">
 				<tr>
-					<th scope="row"><?php esc_html_e( 'Formats & Markup', 'eosite-local-avif-webp-optimizer' ); ?></th>
+					<th scope="row"><?php esc_html_e( 'Formats & Markup', 'imageforge' ); ?></th>
 					<td>
-						<label><input type="checkbox" name="auto_avif" value="1" <?php checked( 1, (int) $cfg['auto_avif'] ); ?>> <?php esc_html_e( 'Generate AVIF copies on upload / bulk convert', 'eosite-local-avif-webp-optimizer' ); ?></label><br>
-						<label><input type="checkbox" name="auto_webp" value="1" <?php checked( 1, (int) $cfg['auto_webp'] ); ?>> <?php esc_html_e( 'Generate WebP copies on upload / bulk convert', 'eosite-local-avif-webp-optimizer' ); ?></label><br>
-						<label><input type="checkbox" name="picture_rewrite" value="1" <?php checked( 1, (int) $cfg['picture_rewrite'] ); ?>> <?php esc_html_e( 'Wrap content <img> tags in <picture> (AVIF -> WebP -> fallback)', 'eosite-local-avif-webp-optimizer' ); ?></label>
+						<label><input type="checkbox" name="auto_avif" value="1" <?php checked( 1, (int) $cfg['auto_avif'] ); ?>> <?php esc_html_e( 'Generate AVIF copies on upload / bulk convert', 'imageforge' ); ?></label><br>
+						<label><input type="checkbox" name="auto_webp" value="1" <?php checked( 1, (int) $cfg['auto_webp'] ); ?>> <?php esc_html_e( 'Generate WebP copies on upload / bulk convert', 'imageforge' ); ?></label><br>
+						<label><input type="checkbox" name="picture_rewrite" value="1" <?php checked( 1, (int) $cfg['picture_rewrite'] ); ?>> <?php esc_html_e( 'Wrap content <img> tags in <picture> (AVIF -> WebP -> fallback)', 'imageforge' ); ?></label>
 					</td>
 				</tr>
 				<tr>
-					<th scope="row"><label for="avif_quality"><?php esc_html_e( 'AVIF / WebP Quality', 'eosite-local-avif-webp-optimizer' ); ?></label></th>
+					<th scope="row"><label for="avif_quality"><?php esc_html_e( 'AVIF / WebP Quality', 'imageforge' ); ?></label></th>
 					<td>
 						AVIF: <input type="number" id="avif_quality" name="avif_quality" min="35" max="95" value="<?php echo esc_attr( (string) $cfg['avif_quality'] ); ?>" class="small-text">
 						WebP: <input type="number" name="webp_quality" min="40" max="98" value="<?php echo esc_attr( (string) $cfg['webp_quality'] ); ?>" class="small-text">
 					</td>
 				</tr>
 			</table>
-			<?php submit_button( __( 'Save Codec Settings', 'eosite-local-avif-webp-optimizer' ), 'primary', 'eosite_if_save' ); ?>
+			<?php submit_button( __( 'Save Codec Settings', 'imageforge' ), 'primary', 'eosite_if_save' ); ?>
 		</form>
 	</div>
 	<script>
@@ -431,3 +431,4 @@ if ( defined( 'WP_CLI' ) && WP_CLI ) {
 		}
 	);
 }
+
