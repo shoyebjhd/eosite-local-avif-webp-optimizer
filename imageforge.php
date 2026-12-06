@@ -3,7 +3,7 @@
  * Plugin Name:       ImageForge
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Unlimited zero-quota replacement for Imagify, ShortPixel & Smush. Automatically converts JPEG/PNG uploads and existing Media Library attachments to next-gen WebP and AVIF using local PHP GD/Imagick codecs with real-time batch progress, EXIF stripping, Media Library badges, and native <picture> delivery.
- * Version:           2.1.0
+ * Version:           2.2.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Abdullah Al Shoyeb
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_IF_VERSION', '2.1.0' );
+define( 'EOSITE_IF_VERSION', '2.2.0' );
 define( 'EOSITE_IF_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_IF_OPT_CFG', 'eosite_imageforge_settings' );
 define( 'EOSITE_IF_OPT_STATS', 'eosite_imageforge_stats' );

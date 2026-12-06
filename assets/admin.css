@@ -40,3 +40,11 @@
 .if-num-inline { display: flex; gap: 12px; font-size: 12.5px; font-weight: 600; margin-top: 4px; }
 .if-toast { position: fixed; bottom: 24px; right: 24px; background: #0f172a; color: #fff; padding: 10px 16px; border-radius: 8px; font-weight: 600; font-size: 13px; opacity: 0; pointer-events: none; transition: opacity .2s; z-index: 99999; }
 .if-toast.is-visible { opacity: 1; }
+.if-panel, .if-toggle-grid > * { min-width: 0; }
+@media (max-width: 782px) {
+  .if-studio { margin: 12px 10px 30px 0; }
+  .if-hero { padding: 18px; flex-direction: column; align-items: flex-start; }
+  .if-hero h1 { font-size: 20px; }
+  .if-kpi-grid, .if-toggle-grid { grid-template-columns: 1fr; }
+  .if-panel { padding: 16px; }
+}
