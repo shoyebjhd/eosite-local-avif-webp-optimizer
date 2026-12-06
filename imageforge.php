@@ -3,7 +3,7 @@
  * Plugin Name:       ImageForge
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Unlimited zero-quota replacement for Imagify, ShortPixel & Smush. Automatically converts JPEG/PNG uploads and existing Media Library attachments to next-gen WebP and AVIF using local PHP GD/Imagick codecs with real-time batch progress, EXIF stripping, Media Library badges, and native <picture> delivery.
- * Version:           2.0.0
+ * Version:           2.1.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Abdullah Al Shoyeb
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_IF_VERSION', '2.0.0' );
+define( 'EOSITE_IF_VERSION', '2.1.0' );
 define( 'EOSITE_IF_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_IF_OPT_CFG', 'eosite_imageforge_settings' );
 define( 'EOSITE_IF_OPT_STATS', 'eosite_imageforge_stats' );
@@ -205,6 +205,35 @@ function eosite_if_on_generate_metadata( $metadata, $attachment_id ) {
 	return $metadata;
 }
 add_filter( 'wp_generate_attachment_metadata', 'eosite_if_on_generate_metadata', 20, 2 );
+
+add_filter(
+	'media_row_actions',
+	static function ( $actions, $post ) {
+		if ( current_user_can( 'manage_options' ) && in_array( $post->post_mime_type, array( 'image/jpeg', 'image/png' ), true ) ) {
+			$url = wp_nonce_url( admin_url( 'admin-post.php?action=iforge_convert_single&id=' . (int) $post->ID ), 'iforge_single_' . (int) $post->ID );
+			$actions['imageforge_forge'] = '<a href="' . esc_url( $url ) . '">' . esc_html__( 'Forge AVIF/WebP', 'imageforge' ) . '</a>';
+		}
+		return $actions;
+	},
+	10,
+	2
+);
+
+add_action(
+	'admin_post_iforge_convert_single',
+	static function () {
+		$att_id = isset( $_GET['id'] ) ? absint( wp_unslash( $_GET['id'] ) ) : 0;
+		check_admin_referer( 'iforge_single_' . $att_id );
+		if ( $att_id > 0 && current_user_can( 'manage_options' ) ) {
+			$meta = wp_get_attachment_metadata( $att_id );
+			if ( is_array( $meta ) ) {
+				eosite_if_on_generate_metadata( $meta, $att_id );
+			}
+		}
+		wp_safe_redirect( wp_get_referer() ? wp_get_referer() : admin_url( 'upload.php' ) );
+		exit;
+	}
+);
 
 /**
  * Clean up generated .avif/.webp siblings when attachment is permanently deleted.
