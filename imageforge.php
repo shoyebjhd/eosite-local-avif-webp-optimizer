@@ -3,7 +3,7 @@
  * Plugin Name:       ImageForge
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Unlimited zero-quota replacement for Imagify, ShortPixel & Smush. Automatically converts JPEG/PNG uploads and existing Media Library attachments to next-gen WebP and AVIF using local PHP GD/Imagick codecs with real-time batch progress, EXIF stripping, Media Library badges, and native <picture> delivery.
- * Version:           2.2.0
+ * Version:           2.3.0
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Abdullah Al Shoyeb
@@ -17,7 +17,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_IF_VERSION', '2.2.0' );
+define( 'EOSITE_IF_VERSION', '2.3.0' );
 define( 'EOSITE_IF_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_IF_OPT_CFG', 'eosite_imageforge_settings' );
 define( 'EOSITE_IF_OPT_STATS', 'eosite_imageforge_stats' );
@@ -34,6 +34,7 @@ function eosite_if_get_settings() {
 		'webp_quality'    => 82,
 		'avif_quality'    => 68,
 		'picture_rewrite' => 1,
+		'lcp_priority'    => 1,
 		'skip_classes'    => 'no-imageforge, skip-avif',
 	);
 	$saved = get_option( EOSITE_IF_OPT_CFG, array() );
@@ -317,18 +318,27 @@ add_filter(
 			return $content;
 		}
 		$skip_tokens = array_filter( array_map( 'trim', explode( ',', (string) ( $cfg['skip_classes'] ?? 'no-imageforge' ) ) ) );
+		$first_img   = ! empty( $cfg['lcp_priority'] );
 
 		return preg_replace_callback(
 			'/<img\b([^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png))["\'][^>]*)>/i',
-			static function ( $m ) use ( $baseurl, $basedir, $skip_tokens ) {
+			static function ( $m ) use ( $baseurl, $basedir, $skip_tokens, &$first_img ) {
 				foreach ( $skip_tokens as $tok ) {
 					if ( '' !== $tok && false !== strpos( $m[0], $tok ) ) {
 						return $m[0];
 					}
 				}
+				$img_tag = $m[0];
+				if ( $first_img ) {
+					$first_img = false;
+					if ( false === stripos( $img_tag, 'fetchpriority' ) ) {
+						$img_tag = str_ireplace( '<img', '<img fetchpriority="high"', $img_tag );
+					}
+					$img_tag = preg_replace( '/\s*loading=["\']lazy["\']/i', '', $img_tag );
+				}
 				$src = $m[2];
 				if ( 0 !== strpos( $src, $baseurl ) ) {
-					return $m[0];
+					return $img_tag;
 				}
 				$rel     = ltrim( substr( $src, strlen( $baseurl ) ), '/' );
 				$abs     = $basedir . $rel;
@@ -339,7 +349,7 @@ add_filter(
 				if ( file_exists( $abs . '.webp' ) ) {
 					$sources .= '<source srcset="' . esc_url( $src . '.webp' ) . '" type="image/webp">';
 				}
-				return '' !== $sources ? ( '<picture>' . $sources . $m[0] . '</picture>' ) : $m[0];
+				return '' !== $sources ? ( '<picture>' . $sources . $img_tag . '</picture>' ) : $img_tag;
 			},
 			$content
 		);
@@ -570,6 +580,7 @@ function eosite_if_render_admin_page() {
 					<label class="if-toggle-card"><input type="checkbox" name="auto_avif" value="1" <?php checked( 1, (int) $cfg['auto_avif'] ); ?>><div><strong><?php esc_html_e( 'Auto-Forge AVIF on Upload', 'imageforge' ); ?></strong><span><?php esc_html_e( 'Generates .avif files alongside every upload & thumbnail.', 'imageforge' ); ?></span></div></label>
 					<label class="if-toggle-card"><input type="checkbox" name="auto_webp" value="1" <?php checked( 1, (int) $cfg['auto_webp'] ); ?>><div><strong><?php esc_html_e( 'Auto-Forge WebP on Upload', 'imageforge' ); ?></strong><span><?php esc_html_e( 'Broad compatibility fallback when AVIF is unsupported.', 'imageforge' ); ?></span></div></label>
 					<label class="if-toggle-card"><input type="checkbox" name="picture_rewrite" value="1" <?php checked( 1, (int) $cfg['picture_rewrite'] ); ?>><div><strong><?php esc_html_e( 'Wrap Post Images in <picture>', 'imageforge' ); ?></strong><span><?php esc_html_e( 'Serves <source type="image/avif"> then WebP automatically.', 'imageforge' ); ?></span></div></label>
+					<label class="if-toggle-card"><input type="checkbox" name="lcp_priority" value="1" <?php checked( 1, (int) $cfg['lcp_priority'] ); ?>><div><strong><?php esc_html_e( 'Auto FetchPriority High (LCP Hero)', 'imageforge' ); ?></strong><span><?php esc_html_e( 'Adds fetchpriority="high" to the first content image.', 'imageforge' ); ?></span></div></label>
 					<div class="if-toggle-card">
 						<div>
 							<strong><?php esc_html_e( 'Quality Controls & Exclusions', 'imageforge' ); ?></strong>

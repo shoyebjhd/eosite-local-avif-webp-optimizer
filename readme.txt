@@ -4,7 +4,7 @@ Tags: webp, avif, image compression, image optimization, core web vitals
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.2.0
+Stable tag: 2.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -35,6 +35,9 @@ No. All optimization executes locally via Imagick or PHP GD with zero API keys o
 Originals stay intact as universal fallback inside `<picture>` tags, and all generated `.avif`/`.webp` siblings are cleaned up automatically if you delete an attachment.
 
 == Changelog ==
+
+= 2.3.0 =
+* Added automatic fetchpriority="high" hero LCP image optimization inside post content and lazy attribute cleanup.
 
 = 2.2.0 =
 * Added WP-Admin mobile & tablet responsiveness (`<= 782px`) for KPI gauges, presets, and batch conversion progress log.

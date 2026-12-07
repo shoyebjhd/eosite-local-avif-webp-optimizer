@@ -9,7 +9,8 @@
 .if-btn-primary { background: linear-gradient(135deg, #10b981 0%, #059669 100%); color: #fff; box-shadow: 0 6px 16px rgba(5,150,105,.35); }
 .if-btn-primary:hover { filter: brightness(1.08); }
 .if-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 16px; }
-.if-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(15,23,42,.04); }
+.if-card { background: #fff; border: 1px solid #e2e8f0; border-radius: 12px; padding: 18px 20px; box-shadow: 0 2px 8px rgba(15,23,42,.04); transition: transform .15s ease, box-shadow .15s ease; }
+.if-card:hover { transform: translateY(-2px); box-shadow: 0 8px 22px rgba(15,23,42,.08); }
 .if-gauge-card { display: flex; align-items: center; gap: 16px; }
 .if-ring { width: 68px; height: 68px; transform: rotate(-90deg); flex-shrink: 0; }
 .if-ring-bg { fill: none; stroke: #e2e8f0; stroke-width: 9; }
