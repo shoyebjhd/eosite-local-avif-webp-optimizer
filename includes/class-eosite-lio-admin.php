@@ -25,6 +25,47 @@ class Eosite_Lio_Admin {
 
 		add_filter( 'manage_media_columns', array( __CLASS__, 'add_media_column' ) );
 		add_action( 'manage_media_custom_column', array( __CLASS__, 'render_media_column' ), 10, 2 );
+		add_filter( 'attachment_fields_to_edit', array( __CLASS__, 'add_attachment_savings_field' ), 10, 2 );
+	}
+
+	/**
+	 * Display Original vs WebP vs AVIF KB savings card inside Media Library Grid modal.
+	 *
+	 * @param array<string, mixed> $form_fields Existing modal fields.
+	 * @param WP_Post              $post        Attachment post object.
+	 * @return array<string, mixed>
+	 */
+	public static function add_attachment_savings_field( $form_fields, $post ) {
+		if ( ! is_object( $post ) || empty( $post->ID ) ) {
+			return $form_fields;
+		}
+		$mime = (string) ( $post->post_mime_type ?? '' );
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png' ), true ) ) {
+			return $form_fields;
+		}
+		$file = get_attached_file( (int) $post->ID );
+		if ( ! is_string( $file ) || '' === $file || ! file_exists( $file ) ) {
+			return $form_fields;
+		}
+		$orig = (int) filesize( $file );
+		$webp = file_exists( $file . '.webp' ) ? (int) filesize( $file . '.webp' ) : 0;
+		$avif = file_exists( $file . '.avif' ) ? (int) filesize( $file . '.avif' ) : 0;
+		$best = $avif > 0 ? $avif : ( $webp > 0 ? $webp : $orig );
+		$pct  = $orig > 0 ? max( 0, round( ( ( $orig - $best ) / $orig ) * 100, 1 ) ) : 0;
+
+		$summary = sprintf(
+			'Original: %s KB | WebP: %s | AVIF: %s | Saved: %s%%',
+			round( $orig / 1024, 1 ),
+			$webp > 0 ? ( round( $webp / 1024, 1 ) . ' KB' ) : '—',
+			$avif > 0 ? ( round( $avif / 1024, 1 ) . ' KB' ) : '—',
+			$pct
+		);
+		$form_fields['eosite_lio_savings'] = array(
+			'label' => __( 'ImageForge Savings', 'eosite-local-image-optimizer' ),
+			'input' => 'html',
+			'html'  => '<span style="display:inline-block;padding:4px 8px;border-radius:6px;background:#eef2ff;color:#312e81;font-family:monospace;font-size:12px;">' . esc_html( $summary ) . '</span>',
+		);
+		return $form_fields;
 	}
 
 	/**
@@ -269,6 +310,9 @@ class Eosite_Lio_Admin {
 					<button type="button" id="eosite-lio-bulk-btn" class="eosite-lio-btn eosite-lio-btn-primary">
 						<?php esc_html_e( 'Run Bulk Library Optimization', 'eosite-local-image-optimizer' ); ?>
 					</button>
+					<button type="button" id="eosite-lio-pause-btn" class="eosite-lio-btn eosite-lio-btn-ghost" data-paused="<?php echo ! empty( $cursor['paused'] ) ? '1' : '0'; ?>">
+						<?php echo ! empty( $cursor['paused'] ) ? esc_html__( 'Resume Bulk Queue', 'eosite-local-image-optimizer' ) : esc_html__( 'Pause Queue', 'eosite-local-image-optimizer' ); ?>
+					</button>
 				</div>
 			</div>
 
@@ -402,6 +446,7 @@ class Eosite_Lio_Admin {
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="auto_avif" value="1" <?php checked( 1, (int) $cfg['auto_avif'] ); ?>><div><strong><?php esc_html_e( 'Auto-Optimize AVIF on Upload', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Generates .avif siblings for full image & thumbnails.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="auto_webp" value="1" <?php checked( 1, (int) $cfg['auto_webp'] ); ?>><div><strong><?php esc_html_e( 'Auto-Optimize WebP on Upload', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Universal fallback when AVIF is unsupported.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="picture_rewrite" value="1" <?php checked( 1, (int) $cfg['picture_rewrite'] ); ?>><div><strong><?php esc_html_e( 'Native <picture> Content Delivery', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Serves AVIF then WebP via standard HTML <picture>.', 'eosite-local-image-optimizer' ); ?></span></div></label>
+							<label class="eosite-lio-toggle-card"><input type="checkbox" name="rewrite_css_bg" value="1" <?php checked( 1, (int) ( $cfg['rewrite_css_bg'] ?? 1 ) ); ?>><div><strong><?php esc_html_e( 'Inline CSS background-image WebP/AVIF', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Upgrades inline style url(...) backgrounds when converted files exist.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="lcp_priority" value="1" <?php checked( 1, (int) $cfg['lcp_priority'] ); ?>><div><strong><?php esc_html_e( 'LCP Hero fetchpriority="high"', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Removes lazy-load and boosts priority on first content image.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="cron_auto_bulk" value="1" <?php checked( 1, (int) $cfg['cron_auto_bulk'] ); ?>><div><strong><?php esc_html_e( 'Background WP-Cron Auto Queue', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Automatically optimizes existing library in small 5-item batches.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<div class="eosite-lio-toggle-card">

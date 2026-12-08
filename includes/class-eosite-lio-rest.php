@@ -93,6 +93,16 @@ class Eosite_Lio_Rest {
 
 		register_rest_route(
 			'eosite-lio/v1',
+			'/bulk-pause',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'callback'            => array( __CLASS__, 'handle_bulk_pause' ),
+			)
+		);
+
+		register_rest_route(
+			'eosite-lio/v1',
 			'/blueprint',
 			array(
 				array(
@@ -334,6 +344,32 @@ class Eosite_Lio_Rest {
 				'imported' => true,
 				'settings' => $clean,
 				'message'  => __( 'ImageForge blueprint imported and applied.', 'eosite-local-image-optimizer' ),
+			)
+		);
+	}
+
+	/**
+	 * Pause or resume background WP-Cron & interactive bulk optimization cleanly.
+	 *
+	 * @param WP_REST_Request $req Request object.
+	 * @return WP_REST_Response
+	 */
+	public static function handle_bulk_pause( WP_REST_Request $req ) {
+		$body   = (array) $req->get_json_params();
+		$paused = ! empty( $body['paused'] );
+		$cursor = get_option( EOSITE_LIO_OPT_CURSOR, array() );
+		if ( ! is_array( $cursor ) ) {
+			$cursor = array();
+		}
+		$cursor['paused'] = $paused;
+		update_option( EOSITE_LIO_OPT_CURSOR, $cursor, false );
+
+		return rest_ensure_response(
+			array(
+				'paused'  => $paused,
+				'message' => $paused
+					? __( 'Bulk optimization paused.', 'eosite-local-image-optimizer' )
+					: __( 'Bulk optimization resumed.', 'eosite-local-image-optimizer' ),
 			)
 		);
 	}

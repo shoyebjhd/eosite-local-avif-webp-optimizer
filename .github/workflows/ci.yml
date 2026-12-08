@@ -1,0 +1,58 @@
+name: Plugin CI & WordPress.org Compliance
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  lint-and-audit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        php: [ '7.4', '8.1', '8.2', '8.3' ]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup PHP ${{ matrix.php }}
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ matrix.php }}
+
+      - name: Lint PHP syntax across plugin
+        run: |
+          find . -maxdepth 3 -name "*.php" -not -path "./.git/*" -print0 | xargs -0 -n1 php -l
+
+      - name: Lint JS syntax (Node 20)
+        if: matrix.php == '8.3'
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Check JS & WordPress.org PCP guardrails
+        if: matrix.php == '8.3'
+        run: |
+          find . -maxdepth 3 -name "*.js" -not -path "./.git/*" -print0 | xargs -0 -r -n1 node --check
+          python3 - <<'PY'
+          import pathlib, re, sys
+          slug = "eosite-local-image-optimizer"
+          main = pathlib.Path(f"{slug}.php").read_text(encoding="utf-8")
+          readme = pathlib.Path("readme.txt").read_text(encoding="utf-8")
+          ver = re.search(r"Version:\s*(.+)", main).group(1).strip()
+          stable = re.search(r"Stable tag:\s*(.+)", readme).group(1).strip()
+          assert ver == stable, f"Version {ver} != Stable tag {stable}"
+          assert not re.search(r"Tested up to:", main[:1200], re.I), "Main PHP must not include Tested up to"
+          for p in pathlib.Path(".").rglob("*.php"):
+              if ".git" in p.parts:
+                  continue
+              s = p.read_text(encoding="utf-8")
+              for bad in [r"\beval\s*\(", r"\bwp_remote_(?:get|post|head|request)\s*\(", r"\bfile_put_contents\s*\(", r"\bfopen\s*\("]:
+                  assert not re.search(bad, s), f"Forbidden {bad} in {p}"
+          for p in pathlib.Path(".").rglob("*.js"):
+              if ".git" in p.parts:
+                  continue
+              s = p.read_text(encoding="utf-8")
+              assert ".innerHTML" not in s, f"Forbidden .innerHTML in {p}"
+          print(f"CI GUARDRAILS PASSED: {slug} v{ver}")
+          PY

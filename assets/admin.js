@@ -121,12 +121,33 @@
 	});
 
 	var bulkBtn = document.getElementById('eosite-lio-bulk-btn');
+	var pauseBtn = document.getElementById('eosite-lio-pause-btn');
+	var isBulkPaused = pauseBtn ? pauseBtn.getAttribute('data-paused') === '1' : false;
 	var progEl = document.getElementById('eosite-lio-progress');
 	var pctEl = document.getElementById('eosite-lio-progress-pct');
 	var fillEl = document.getElementById('eosite-lio-progress-fill');
 	var streamEl = document.getElementById('eosite-lio-stream');
 	var mbEl = document.getElementById('eosite-lio-total-mb');
 	var filesEl = document.getElementById('eosite-lio-total-files');
+
+	if (pauseBtn && cfg) {
+		pauseBtn.addEventListener('click', async function () {
+			isBulkPaused = !isBulkPaused;
+			pauseBtn.setAttribute('data-paused', isBulkPaused ? '1' : '0');
+			pauseBtn.textContent = isBulkPaused ? 'Resume Bulk Queue' : 'Pause Queue';
+			try {
+				var pRes = await fetch(cfg.restRoot + 'bulk-pause', {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+					body: JSON.stringify({ paused: isBulkPaused })
+				});
+				var pData = await pRes.json();
+				showToast((pData && pData.message) || (isBulkPaused ? 'Paused.' : 'Resumed.'));
+			} catch (e) {
+				showToast('Error updating pause state.');
+			}
+		});
+	}
 
 	function appendStreamRow(item) {
 		if (!streamEl) {
@@ -175,6 +196,12 @@
 			var total = 0;
 			try {
 				while (true) {
+					if (isBulkPaused) {
+						if (progEl) {
+							progEl.textContent = 'Paused at batch ' + page + ' (' + total + ' attachments inspected). Click Resume to continue.';
+						}
+						break;
+					}
 					var res = await fetch(cfg.restRoot + 'bulk-step', {
 						method: 'POST',
 						headers: {

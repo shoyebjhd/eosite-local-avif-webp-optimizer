@@ -4,7 +4,7 @@ Tags: webp, avif, image compression, image optimization, core web vitals
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.6.0
+Stable tag: 3.0.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -90,6 +90,11 @@ ImageForge automatically detects your server's active `Imagick` and `GD` codecs.
 
 == Changelog ==
 
+= 3.0.0 =
+* Added **Media Library Attachment Modal Savings Card** (`attachment_fields_to_edit`) displaying live Original vs. WebP vs. AVIF KB and net `%` savings directly inside the WordPress Media Grid modal.
+* Added **Pause / Resume Bulk Optimization Controls** (`POST /eosite-lio/v1/bulk-pause`) honored by both the live Studio batch stream and the background WP-Cron worker.
+* Added **Inline CSS `background-image: url(...)` Next-Gen Rewriting** (`rewrite_css_bg`) automatically upgrading inline upload backgrounds to local `.webp`/`.avif` files when present on disk.
+
 = 2.6.0 =
 * Added **Responsive `<source srcset>` & `sizes` Rewriting** in `<picture>` delivery so every matching `-WxH` `.avif`/`.webp` thumbnail on disk preserves width/density descriptors (`300w`, `768w`, `2x`) and `sizes` attributes.
 * Added **Pre-Conversion Max-Dimension Downscale** (`max_width` `0` or `800–4096` px) using Imagick Lanczos or GD `imagescale` to cap oversized `.avif`/`.webp` variants without altering original uploads.
@@ -113,6 +118,9 @@ ImageForge automatically detects your server's active `Imagick` and `GD` codecs.
 * Added real-time bulk optimization stream, Media Library savings column, and `<picture>` LCP `fetchpriority="high"` hints.
 
 == Upgrade Notice ==
+
+= 3.0.0 =
+Major v3.0 release adding Media Library modal savings cards, Pause/Resume bulk progress controls, and inline CSS background-image WebP/AVIF rewriting.
 
 = 2.6.0 =
 Adds responsive <source srcset> rewriting, pre-conversion max-width downscaling, orphan AVIF/WebP cleanup, and JSON blueprint export/import.

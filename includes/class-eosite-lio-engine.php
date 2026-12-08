@@ -54,6 +54,7 @@ class Eosite_Lio_Engine {
 			'avif_quality'    => 68,
 			'max_width'       => 0,
 			'picture_rewrite' => 1,
+			'rewrite_css_bg'  => 1,
 			'lcp_priority'    => 1,
 			'cron_auto_bulk'  => 0,
 			'skip_classes'    => 'no-imageforge, skip-avif',
@@ -78,6 +79,7 @@ class Eosite_Lio_Engine {
 			'avif_quality'    => isset( $in['avif_quality'] ) ? max( 35, min( 95, absint( $in['avif_quality'] ) ) ) : 68,
 			'max_width'       => $max_w,
 			'picture_rewrite' => ! empty( $in['picture_rewrite'] ) ? 1 : 0,
+			'rewrite_css_bg'  => ! empty( $in['rewrite_css_bg'] ) ? 1 : 0,
 			'lcp_priority'    => ! empty( $in['lcp_priority'] ) ? 1 : 0,
 			'cron_auto_bulk'  => ! empty( $in['cron_auto_bulk'] ) ? 1 : 0,
 			'skip_classes'    => isset( $in['skip_classes'] ) ? sanitize_text_field( (string) $in['skip_classes'] ) : 'no-imageforge, skip-avif',
@@ -400,6 +402,10 @@ class Eosite_Lio_Engine {
 			self::sync_cron_schedule( false );
 			return;
 		}
+		$cursor = get_option( EOSITE_LIO_OPT_CURSOR, array() );
+		if ( is_array( $cursor ) && ! empty( $cursor['paused'] ) ) {
+			return;
+		}
 
 		$query = new WP_Query(
 			array(
@@ -510,11 +516,16 @@ class Eosite_Lio_Engine {
 	 * @return string
 	 */
 	public static function rewrite_content_pictures( $content ) {
-		if ( is_admin() || empty( $content ) || false === stripos( $content, '<img' ) ) {
+		if ( is_admin() || empty( $content ) ) {
+			return $content;
+		}
+		$has_img = false !== stripos( $content, '<img' );
+		$has_bg  = false !== stripos( $content, 'background' ) && false !== stripos( $content, 'url(' );
+		if ( ! $has_img && ! $has_bg ) {
 			return $content;
 		}
 		$cfg = self::get_settings();
-		if ( empty( $cfg['picture_rewrite'] ) ) {
+		if ( empty( $cfg['picture_rewrite'] ) && empty( $cfg['rewrite_css_bg'] ) ) {
 			return $content;
 		}
 		$uploads = wp_upload_dir();
@@ -528,8 +539,10 @@ class Eosite_Lio_Engine {
 			|| ( function_exists( 'eosite_opt' ) && function_exists( 'is_singular' ) && function_exists( 'has_post_thumbnail' ) && is_singular() && has_post_thumbnail() );
 		$first_img             = ! empty( $cfg['lcp_priority'] ) && ! $has_existing_priority;
 
-		return (string) preg_replace_callback(
-			'/(<picture\b[^>]*>.*?<\/picture>)|(<img\b[^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png)(?:\?[^"\']*)?)["\'][^>]*>)/is',
+		$rewritten = (string) $content;
+		if ( $has_img && ! empty( $cfg['picture_rewrite'] ) ) {
+			$rewritten = (string) preg_replace_callback(
+				'/(<picture\b[^>]*>.*?<\/picture>)|(<img\b[^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png)(?:\?[^"\']*)?)["\'][^>]*>)/is',
 			static function ( $m ) use ( $baseurl, $basedir, $skip_tokens, &$first_img ) {
 				if ( ! empty( $m[1] ) ) {
 					return $m[1];
@@ -608,7 +621,47 @@ class Eosite_Lio_Engine {
 				}
 				return '' !== $sources ? ( '<picture>' . $sources . $img_tag . '</picture>' ) : $img_tag;
 			},
-			$content
+			$rewritten
+		);
+		}
+
+		if ( $has_bg && ! empty( $cfg['rewrite_css_bg'] ) ) {
+			$rewritten = self::rewrite_inline_css_backgrounds( $rewritten, $baseurl, $basedir );
+		}
+		return $rewritten;
+	}
+
+	/**
+	 * Upgrade inline CSS background-image url(...) references to local WebP/AVIF siblings when present.
+	 *
+	 * @param string $html    Rendered HTML content.
+	 * @param string $baseurl Uploads base URL (trailing slash).
+	 * @param string $basedir Uploads base dir (trailing slash).
+	 * @return string
+	 */
+	public static function rewrite_inline_css_backgrounds( $html, $baseurl, $basedir ) {
+		if ( false === stripos( $html, 'background' ) || false === stripos( $html, 'url(' ) ) {
+			return $html;
+		}
+		return (string) preg_replace_callback(
+			'/url\(\s*(["\']?)([^"\')\s]+\.(?:jpe?g|png))(?:\?[^"\')\s]*)?\1\s*\)/i',
+			static function ( $m ) use ( $baseurl, $basedir ) {
+				$quote = $m[1];
+				$url   = $m[2];
+				if ( 0 !== strpos( $url, $baseurl ) ) {
+					return $m[0];
+				}
+				$rel = ltrim( substr( $url, strlen( $baseurl ) ), '/' );
+				$abs = $basedir . $rel;
+				if ( file_exists( $abs . '.webp' ) ) {
+					return 'url(' . $quote . esc_url( $url . '.webp' ) . $quote . ')';
+				}
+				if ( file_exists( $abs . '.avif' ) ) {
+					return 'url(' . $quote . esc_url( $url . '.avif' ) . $quote . ')';
+				}
+				return $m[0];
+			},
+			$html
 		);
 	}
 
