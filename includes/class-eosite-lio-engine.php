@@ -1,0 +1,505 @@
+<?php
+/**
+ * Core Local AVIF/WebP Conversion Engine, Background WP-Cron Queue & Delivery Rules.
+ *
+ * @package EositeLocalImageOptimizer
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit;
+}
+
+class Eosite_Lio_Engine {
+
+	/**
+	 * Wire conversion, cleanup, cron, and <picture> delivery hooks.
+	 */
+	public static function init() {
+		add_filter( 'cron_schedules', array( __CLASS__, 'register_cron_schedule' ) );
+		add_filter( 'wp_generate_attachment_metadata', array( __CLASS__, 'on_generate_metadata' ), 20, 2 );
+		add_action( 'delete_attachment', array( __CLASS__, 'delete_attachment_variants' ) );
+		add_action( 'eosite_lio_cron_batch', array( __CLASS__, 'run_cron_batch' ) );
+
+		if ( ! is_admin() ) {
+			add_filter( 'the_content', array( __CLASS__, 'rewrite_content_pictures' ), 35 );
+		}
+	}
+
+	/**
+	 * Register 5-minute interval for background batch optimization.
+	 *
+	 * @param array<string, array<string, mixed>> $schedules Existing cron schedules.
+	 * @return array<string, array<string, mixed>>
+	 */
+	public static function register_cron_schedule( $schedules ) {
+		if ( ! isset( $schedules['eosite_lio_five_min'] ) ) {
+			$schedules['eosite_lio_five_min'] = array(
+				'interval' => 300,
+				'display'  => __( 'Every 5 Minutes (EOSITE ImageForge)', 'eosite-local-image-optimizer' ),
+			);
+		}
+		return $schedules;
+	}
+
+	/**
+	 * Default plugin settings.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_default_settings() {
+		return array(
+			'auto_webp'       => 1,
+			'auto_avif'       => 1,
+			'webp_quality'    => 82,
+			'avif_quality'    => 68,
+			'picture_rewrite' => 1,
+			'lcp_priority'    => 1,
+			'cron_auto_bulk'  => 0,
+			'skip_classes'    => 'no-imageforge, skip-avif',
+		);
+	}
+
+	/**
+	 * Retrieve merged plugin settings safely.
+	 *
+	 * @return array<string, mixed>
+	 */
+	public static function get_settings() {
+		$saved = get_option( EOSITE_LIO_OPT_CFG, array() );
+		if ( ! is_array( $saved ) ) {
+			$saved = array();
+		}
+		return wp_parse_args( $saved, self::get_default_settings() );
+	}
+
+	/**
+	 * Probe local server codec support (Imagick / GD WebP & AVIF).
+	 *
+	 * @return array<string, bool>
+	 */
+	public static function probe_codecs() {
+		$imagick_formats = array();
+		if ( class_exists( 'Imagick' ) ) {
+			try {
+				$imagick_formats = array_map( 'strtoupper', (array) \Imagick::queryFormats() );
+			} catch ( \Exception $e ) {
+				$imagick_formats = array();
+			}
+		}
+		return array(
+			'imagick_webp' => in_array( 'WEBP', $imagick_formats, true ),
+			'imagick_avif' => in_array( 'AVIF', $imagick_formats, true ),
+			'gd_webp'      => function_exists( 'imagewebp' ),
+			'gd_avif'      => function_exists( 'imageavif' ),
+		);
+	}
+
+	/**
+	 * Convert a single local JPEG or PNG file to .avif and/or .webp siblings.
+	 *
+	 * @param string $abs_path Source image path.
+	 * @return array<string, mixed>
+	 */
+	public static function convert_file( $abs_path ) {
+		if ( ! file_exists( $abs_path ) || ! is_readable( $abs_path ) ) {
+			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => 0 );
+		}
+		$mime = wp_check_filetype( $abs_path )['type'] ?? '';
+		if ( ! in_array( $mime, array( 'image/jpeg', 'image/png' ), true ) ) {
+			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => 0 );
+		}
+
+		$cfg     = self::get_settings();
+		$codecs  = self::probe_codecs();
+		$orig_sz = (int) filesize( $abs_path );
+		$made    = 0;
+		$saved   = 0;
+		$formats = array();
+
+		$targets = array();
+		if ( ! empty( $cfg['auto_avif'] ) && ( $codecs['imagick_avif'] || $codecs['gd_avif'] ) ) {
+			$targets['avif'] = array(
+				'ext' => '.avif',
+				'q'   => max( 35, min( 95, (int) $cfg['avif_quality'] ) ),
+			);
+		}
+		if ( ! empty( $cfg['auto_webp'] ) && ( $codecs['imagick_webp'] || $codecs['gd_webp'] ) ) {
+			$targets['webp'] = array(
+				'ext' => '.webp',
+				'q'   => max( 40, min( 98, (int) $cfg['webp_quality'] ) ),
+			);
+		}
+
+		foreach ( $targets as $fmt => $meta ) {
+			$dest = $abs_path . $meta['ext'];
+			if ( file_exists( $dest ) ) {
+				$formats[] = strtoupper( $fmt );
+				continue;
+			}
+			$ok = false;
+
+			if ( class_exists( 'Imagick' ) && ( ( 'avif' === $fmt && $codecs['imagick_avif'] ) || ( 'webp' === $fmt && $codecs['imagick_webp'] ) ) ) {
+				try {
+					$im = new \Imagick( $abs_path );
+					$im->stripImage();
+					$im->setImageFormat( strtoupper( $fmt ) );
+					$im->setImageCompressionQuality( $meta['q'] );
+					$ok = $im->writeImage( $dest );
+					$im->clear();
+					$im->destroy();
+				} catch ( \Exception $e ) {
+					$ok = false;
+				}
+			}
+
+			if ( ! $ok && function_exists( 'imagecreatefromjpeg' ) ) {
+				$img = ( 'image/jpeg' === $mime )
+					? ( function_exists( 'imagecreatefromjpeg' ) ? imagecreatefromjpeg( $abs_path ) : false )
+					: ( function_exists( 'imagecreatefrompng' ) ? imagecreatefrompng( $abs_path ) : false );
+				if ( $img ) {
+					if ( function_exists( 'imagepalettetotruecolor' ) ) {
+						imagepalettetotruecolor( $img );
+					}
+					if ( 'avif' === $fmt && function_exists( 'imageavif' ) ) {
+						$ok = imageavif( $img, $dest, $meta['q'] );
+					} elseif ( 'webp' === $fmt && function_exists( 'imagewebp' ) ) {
+						$ok = imagewebp( $img, $dest, $meta['q'] );
+					}
+					imagedestroy( $img );
+				}
+			}
+
+			if ( $ok && file_exists( $dest ) ) {
+				$new_sz = (int) filesize( $dest );
+				if ( $new_sz >= $orig_sz ) {
+					wp_delete_file( $dest );
+				} else {
+					++$made;
+					$saved    += ( $orig_sz - $new_sz );
+					$formats[] = strtoupper( $fmt );
+				}
+			}
+		}
+
+		return array(
+			'converted'   => $made,
+			'saved_bytes' => $saved,
+			'formats'     => $formats,
+			'orig_bytes'  => $orig_sz,
+		);
+	}
+
+	/**
+	 * Convert full attachment image and all generated WordPress thumbnail sizes cleanly.
+	 *
+	 * @param array<string, mixed> $metadata      Attachment metadata.
+	 * @param int                  $attachment_id Attachment post ID.
+	 * @return array<string, mixed>
+	 */
+	public static function on_generate_metadata( $metadata, $attachment_id ) {
+		$file = get_attached_file( $attachment_id );
+		if ( ! $file || ! file_exists( $file ) ) {
+			return $metadata;
+		}
+		$dir   = trailingslashit( dirname( $file ) );
+		$res   = self::convert_file( $file );
+		$made  = (int) $res['converted'];
+		$saved = (int) $res['saved_bytes'];
+
+		if ( ! empty( $metadata['sizes'] ) && is_array( $metadata['sizes'] ) ) {
+			foreach ( $metadata['sizes'] as $size_meta ) {
+				if ( ! empty( $size_meta['file'] ) ) {
+					$sub    = self::convert_file( $dir . basename( (string) $size_meta['file'] ) );
+					$made  += (int) $sub['converted'];
+					$saved += (int) $sub['saved_bytes'];
+				}
+			}
+		}
+
+		if ( $made > 0 ) {
+			update_post_meta( $attachment_id, '_eosite_lio_done', 1 );
+			$prev_saved = (int) get_post_meta( $attachment_id, '_eosite_lio_saved_bytes', true );
+			update_post_meta( $attachment_id, '_eosite_lio_saved_bytes', $prev_saved + $saved );
+
+			$stats                = get_option( EOSITE_LIO_OPT_STATS, array( 'files' => 0, 'saved_bytes' => 0 ) );
+			$stats                = is_array( $stats ) ? $stats : array( 'files' => 0, 'saved_bytes' => 0 );
+			$stats['files']       = (int) ( $stats['files'] ?? 0 ) + $made;
+			$stats['saved_bytes'] = (int) ( $stats['saved_bytes'] ?? 0 ) + $saved;
+			update_option( EOSITE_LIO_OPT_STATS, $stats, false );
+		}
+
+		return $metadata;
+	}
+
+	/**
+	 * Collect all local file paths (full + thumbnails) belonging to an attachment.
+	 *
+	 * @param int $attachment_id Attachment post ID.
+	 * @return array<int, string>
+	 */
+	public static function get_attachment_paths( $attachment_id ) {
+		$file = get_attached_file( $attachment_id );
+		if ( ! $file ) {
+			return array();
+		}
+		$paths = array( $file );
+		$dir   = trailingslashit( dirname( $file ) );
+		$meta  = wp_get_attachment_metadata( $attachment_id );
+		if ( is_array( $meta ) && ! empty( $meta['sizes'] ) && is_array( $meta['sizes'] ) ) {
+			foreach ( $meta['sizes'] as $size_meta ) {
+				if ( ! empty( $size_meta['file'] ) ) {
+					$paths[] = $dir . basename( (string) $size_meta['file'] );
+				}
+			}
+		}
+		return array_values( array_unique( $paths ) );
+	}
+
+	/**
+	 * Remove generated .avif and .webp files for the full image and all thumbnail sizes on delete.
+	 *
+	 * @param int $attachment_id Attachment ID being deleted.
+	 */
+	public static function delete_attachment_variants( $attachment_id ) {
+		foreach ( self::get_attachment_paths( $attachment_id ) as $path ) {
+			foreach ( array( '.avif', '.webp' ) as $ext ) {
+				if ( file_exists( $path . $ext ) ) {
+					wp_delete_file( $path . $ext );
+				}
+			}
+		}
+	}
+
+	/**
+	 * Restore an attachment to original-only by removing .avif/.webp variants and resetting stats.
+	 *
+	 * @param int $attachment_id Attachment ID.
+	 * @return int Number of variant files removed.
+	 */
+	public static function revert_attachment( $attachment_id ) {
+		$removed = 0;
+		foreach ( self::get_attachment_paths( $attachment_id ) as $path ) {
+			foreach ( array( '.avif', '.webp' ) as $ext ) {
+				if ( file_exists( $path . $ext ) ) {
+					wp_delete_file( $path . $ext );
+					++$removed;
+				}
+			}
+		}
+		$prev_saved = (int) get_post_meta( $attachment_id, '_eosite_lio_saved_bytes', true );
+		delete_post_meta( $attachment_id, '_eosite_lio_done' );
+		delete_post_meta( $attachment_id, '_eosite_lio_saved_bytes' );
+
+		if ( $removed > 0 || $prev_saved > 0 ) {
+			$stats                = get_option( EOSITE_LIO_OPT_STATS, array( 'files' => 0, 'saved_bytes' => 0 ) );
+			$stats                = is_array( $stats ) ? $stats : array( 'files' => 0, 'saved_bytes' => 0 );
+			$stats['files']       = max( 0, (int) ( $stats['files'] ?? 0 ) - $removed );
+			$stats['saved_bytes'] = max( 0, (int) ( $stats['saved_bytes'] ?? 0 ) - $prev_saved );
+			update_option( EOSITE_LIO_OPT_STATS, $stats, false );
+		}
+		return $removed;
+	}
+
+	/**
+	 * Revert a batch of optimized attachments safely.
+	 *
+	 * @param int $paged Page index (1-based).
+	 * @return array<string, mixed>
+	 */
+	public static function revert_all_batch( $paged = 1 ) {
+		$query = new WP_Query(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => array( 'image/jpeg', 'image/png' ),
+				'post_status'    => 'inherit',
+				'meta_key'       => '_eosite_lio_done',
+				'posts_per_page' => 10,
+				'paged'          => 1,
+				'fields'         => 'ids',
+			)
+		);
+		$reverted_files = 0;
+		$reverted_posts = 0;
+		foreach ( $query->posts as $att_id ) {
+			$reverted_files += self::revert_attachment( (int) $att_id );
+			++$reverted_posts;
+		}
+		$remaining = max( 0, (int) $query->found_posts - $reverted_posts );
+		if ( 0 === $remaining ) {
+			update_option( EOSITE_LIO_OPT_STATS, array( 'files' => 0, 'saved_bytes' => 0 ), false );
+			delete_option( EOSITE_LIO_OPT_CURSOR );
+		}
+		return array(
+			'reverted_posts' => $reverted_posts,
+			'reverted_files' => $reverted_files,
+			'has_more'       => $remaining > 0,
+		);
+	}
+
+	/**
+	 * Synchronize WP-Cron background optimization schedule with plugin settings.
+	 *
+	 * @param bool $enabled Whether background queue should run.
+	 */
+	public static function sync_cron_schedule( $enabled ) {
+		wp_clear_scheduled_hook( 'eosite_lio_cron_batch' );
+		if ( $enabled ) {
+			wp_schedule_event( time() + 60, 'eosite_lio_five_min', 'eosite_lio_cron_batch' );
+		}
+	}
+
+	/**
+	 * WP-Cron callback: process up to 5 unoptimized attachments cleanly in the background.
+	 */
+	public static function run_cron_batch() {
+		$cfg = self::get_settings();
+		if ( empty( $cfg['cron_auto_bulk'] ) ) {
+			self::sync_cron_schedule( false );
+			return;
+		}
+
+		$query = new WP_Query(
+			array(
+				'post_type'      => 'attachment',
+				'post_mime_type' => array( 'image/jpeg', 'image/png' ),
+				'post_status'    => 'inherit',
+				'posts_per_page' => 5,
+				'orderby'        => 'ID',
+				'order'          => 'ASC',
+				'meta_query'     => array(
+					array(
+						'key'     => '_eosite_lio_done',
+						'compare' => 'NOT EXISTS',
+					),
+				),
+				'fields'         => 'ids',
+			)
+		);
+
+		if ( empty( $query->posts ) ) {
+			update_option( EOSITE_LIO_OPT_CURSOR, array( 'last_run' => gmdate( 'Y-m-d H:i:s' ), 'remaining' => 0 ), false );
+			return;
+		}
+
+		foreach ( $query->posts as $att_id ) {
+			$meta = wp_get_attachment_metadata( (int) $att_id );
+			if ( is_array( $meta ) ) {
+				self::on_generate_metadata( $meta, (int) $att_id );
+			}
+			// Mark inspected even if original remained smaller to avoid infinite cron loops.
+			if ( ! get_post_meta( (int) $att_id, '_eosite_lio_done', true ) ) {
+				update_post_meta( (int) $att_id, '_eosite_lio_done', 1 );
+			}
+		}
+
+		$remaining = max( 0, (int) $query->found_posts - count( $query->posts ) );
+		update_option(
+			EOSITE_LIO_OPT_CURSOR,
+			array(
+				'last_run'  => gmdate( 'Y-m-d H:i:s' ),
+				'remaining' => $remaining,
+			),
+			false
+		);
+	}
+
+	/**
+	 * Wrap local content <img> tags in native <picture> elements and apply LCP fetchpriority.
+	 *
+	 * @param string $content Post HTML content.
+	 * @return string
+	 */
+	public static function rewrite_content_pictures( $content ) {
+		if ( is_admin() || empty( $content ) || false === stripos( $content, '<img' ) ) {
+			return $content;
+		}
+		$cfg = self::get_settings();
+		if ( empty( $cfg['picture_rewrite'] ) ) {
+			return $content;
+		}
+		$uploads = wp_upload_dir();
+		$baseurl = trailingslashit( (string) ( $uploads['baseurl'] ?? '' ) );
+		$basedir = trailingslashit( (string) ( $uploads['basedir'] ?? '' ) );
+		if ( '' === $baseurl || '' === $basedir ) {
+			return $content;
+		}
+		$skip_tokens = array_filter( array_map( 'trim', explode( ',', (string) ( $cfg['skip_classes'] ?? 'no-imageforge' ) ) ) );
+		$first_img   = ! empty( $cfg['lcp_priority'] );
+
+		return (string) preg_replace_callback(
+			'/<img\b([^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png))["\'][^>]*)>/i',
+			static function ( $m ) use ( $baseurl, $basedir, $skip_tokens, &$first_img ) {
+				foreach ( $skip_tokens as $tok ) {
+					if ( '' !== $tok && false !== strpos( $m[0], $tok ) ) {
+						return $m[0];
+					}
+				}
+				$img_tag = $m[0];
+				if ( $first_img ) {
+					$first_img = false;
+					if ( false === stripos( $img_tag, 'fetchpriority' ) ) {
+						$img_tag = str_ireplace( '<img', '<img fetchpriority="high"', $img_tag );
+					}
+					$img_tag = (string) preg_replace( '/\s*loading=["\']lazy["\']/i', '', $img_tag );
+				}
+				$src = $m[2];
+				if ( 0 !== strpos( $src, $baseurl ) ) {
+					return $img_tag;
+				}
+				$rel     = ltrim( substr( $src, strlen( $baseurl ) ), '/' );
+				$abs     = $basedir . $rel;
+				$sources = '';
+				if ( file_exists( $abs . '.avif' ) ) {
+					$sources .= '<source srcset="' . esc_url( $src . '.avif' ) . '" type="image/avif">';
+				}
+				if ( file_exists( $abs . '.webp' ) ) {
+					$sources .= '<source srcset="' . esc_url( $src . '.webp' ) . '" type="image/webp">';
+				}
+				return '' !== $sources ? ( '<picture>' . $sources . $img_tag . '</picture>' ) : $img_tag;
+			},
+			$content
+		);
+	}
+
+	/**
+	 * Generate copy-ready Apache .htaccess rules for transparent AVIF/WebP serving.
+	 *
+	 * @return string
+	 */
+	public static function get_apache_rewrite_rules() {
+		return "# BEGIN EOSITE ImageForge AVIF/WebP Rewrite\n"
+			. "<IfModule mod_rewrite.c>\n"
+			. "  RewriteEngine On\n"
+			. "  RewriteCond %{HTTP_ACCEPT} image/avif\n"
+			. "  RewriteCond %{REQUEST_FILENAME}.avif -f\n"
+			. "  RewriteRule ^(.+)\\.(jpe?g|png)$ $1.$2.avif [T=image/avif,E=accept:1,L]\n\n"
+			. "  RewriteCond %{HTTP_ACCEPT} image/webp\n"
+			. "  RewriteCond %{REQUEST_FILENAME}.webp -f\n"
+			. "  RewriteRule ^(.+)\\.(jpe?g|png)$ $1.$2.webp [T=image/webp,E=accept:1,L]\n"
+			. "</IfModule>\n"
+			. "<IfModule mod_headers.c>\n"
+			. "  Header append Vary Accept env=REDIRECT_accept\n"
+			. "</IfModule>\n"
+			. "# END EOSITE ImageForge AVIF/WebP Rewrite";
+	}
+
+	/**
+	 * Generate copy-ready Nginx configuration snippet for transparent AVIF/WebP serving.
+	 *
+	 * @return string
+	 */
+	public static function get_nginx_rewrite_rules() {
+		return "# EOSITE ImageForge Nginx Next-Gen Image Delivery\n"
+			. "# Place in http {} block:\n"
+			. "map \$http_accept \$eosite_img_ext {\n"
+			. "  default \"\";\n"
+			. "  \"~*image/avif\" \".avif\";\n"
+			. "  \"~*image/webp\" \".webp\";\n"
+			. "}\n\n"
+			. "# Place inside server {} block:\n"
+			. "location ~* ^/wp-content/uploads/.+\\.(jpe?g|png)$ {\n"
+			. "  add_header Vary Accept;\n"
+			. "  try_files \$uri\$eosite_img_ext \$uri =404;\n"
+			. "}";
+	}
+}
