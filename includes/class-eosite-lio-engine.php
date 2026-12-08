@@ -141,6 +141,9 @@ class Eosite_Lio_Engine {
 			if ( class_exists( 'Imagick' ) && ( ( 'avif' === $fmt && $codecs['imagick_avif'] ) || ( 'webp' === $fmt && $codecs['imagick_webp'] ) ) ) {
 				try {
 					$im = new \Imagick( $abs_path );
+					if ( method_exists( $im, 'autoOrient' ) ) {
+						$im->autoOrient();
+					}
 					$im->stripImage();
 					$im->setImageFormat( strtoupper( $fmt ) );
 					$im->setImageCompressionQuality( $meta['q'] );
@@ -423,8 +426,10 @@ class Eosite_Lio_Engine {
 		if ( '' === $baseurl || '' === $basedir ) {
 			return $content;
 		}
-		$skip_tokens = array_filter( array_map( 'trim', explode( ',', (string) ( $cfg['skip_classes'] ?? 'no-imageforge' ) ) ) );
-		$first_img   = ! empty( $cfg['lcp_priority'] );
+		$skip_tokens           = array_filter( array_map( 'trim', explode( ',', (string) ( $cfg['skip_classes'] ?? 'no-imageforge' ) ) ) );
+		$has_existing_priority = ( false !== stripos( $content, 'fetchpriority=' ) )
+			|| ( function_exists( 'eosite_opt' ) && function_exists( 'is_singular' ) && function_exists( 'has_post_thumbnail' ) && is_singular() && has_post_thumbnail() );
+		$first_img             = ! empty( $cfg['lcp_priority'] ) && ! $has_existing_priority;
 
 		return (string) preg_replace_callback(
 			'/<img\b([^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png))["\'][^>]*)>/i',
