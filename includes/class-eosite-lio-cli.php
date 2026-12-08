@@ -20,6 +20,7 @@ class Eosite_Lio_Cli {
 		}
 		WP_CLI::add_command( 'eosite-lio status', array( __CLASS__, 'cmd_status' ) );
 		WP_CLI::add_command( 'eosite-lio optimize', array( __CLASS__, 'cmd_optimize' ) );
+		WP_CLI::add_command( 'eosite-lio cleanup-orphans', array( __CLASS__, 'cmd_cleanup_orphans' ) );
 	}
 
 	/**
@@ -56,5 +57,20 @@ class Eosite_Lio_Cli {
 			}
 		}
 		WP_CLI::success( sprintf( 'Processed %d Media Library attachments.', $count ) );
+	}
+
+	/**
+	 * Remove orphaned .avif/.webp variants whose source JPEG/PNG no longer exists.
+	 */
+	public static function cmd_cleanup_orphans() {
+		$res = Eosite_Lio_Engine::cleanup_orphans();
+		WP_CLI::success(
+			sprintf(
+				'Removed %d orphaned variants (%.1f KB reclaimed across %d scanned files).',
+				$res['removed'],
+				$res['reclaimed_bytes'] / 1024,
+				$res['scanned']
+			)
+		);
 	}
 }

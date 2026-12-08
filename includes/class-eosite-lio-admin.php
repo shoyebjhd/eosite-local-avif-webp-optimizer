@@ -82,6 +82,8 @@ class Eosite_Lio_Admin {
 					'reverted'      => __( 'All generated AVIF/WebP variants removed. Originals intact.', 'eosite-local-image-optimizer' ),
 					'copied'        => __( 'Copied to clipboard.', 'eosite-local-image-optimizer' ),
 					'confirmRevert' => __( 'Delete all generated .avif and .webp files and restore original-only delivery? Your original JPEG/PNG files will NOT be touched.', 'eosite-local-image-optimizer' ),
+					'cleaning'      => __( 'Scanning uploads for orphaned AVIF/WebP files...', 'eosite-local-image-optimizer' ),
+					'blueprintErr'  => __( 'Invalid JSON blueprint payload.', 'eosite-local-image-optimizer' ),
 				),
 			)
 		);
@@ -198,19 +200,10 @@ class Eosite_Lio_Admin {
 		}
 		check_admin_referer( 'eosite_lio_save_nonce' );
 
-		$cron_enabled = isset( $_POST['cron_auto_bulk'] ) ? 1 : 0;
-		$next         = array(
-			'auto_webp'       => isset( $_POST['auto_webp'] ) ? 1 : 0,
-			'auto_avif'       => isset( $_POST['auto_avif'] ) ? 1 : 0,
-			'webp_quality'    => isset( $_POST['webp_quality'] ) ? max( 40, min( 98, absint( wp_unslash( $_POST['webp_quality'] ) ) ) ) : 82,
-			'avif_quality'    => isset( $_POST['avif_quality'] ) ? max( 35, min( 95, absint( wp_unslash( $_POST['avif_quality'] ) ) ) ) : 68,
-			'picture_rewrite' => isset( $_POST['picture_rewrite'] ) ? 1 : 0,
-			'lcp_priority'    => isset( $_POST['lcp_priority'] ) ? 1 : 0,
-			'cron_auto_bulk'  => $cron_enabled,
-			'skip_classes'    => isset( $_POST['skip_classes'] ) ? sanitize_text_field( wp_unslash( $_POST['skip_classes'] ) ) : 'no-imageforge, skip-avif',
-		);
+		$raw  = wp_unslash( $_POST );
+		$next = Eosite_Lio_Engine::sanitize_settings( is_array( $raw ) ? $raw : array() );
 		update_option( EOSITE_LIO_OPT_CFG, $next, false );
-		Eosite_Lio_Engine::sync_cron_schedule( (bool) $cron_enabled );
+		Eosite_Lio_Engine::sync_cron_schedule( ! empty( $next['cron_auto_bulk'] ) );
 
 		return __( 'Compression profile and delivery rules saved.', 'eosite-local-image-optimizer' );
 	}
@@ -413,6 +406,13 @@ class Eosite_Lio_Admin {
 							<label class="eosite-lio-toggle-card"><input type="checkbox" name="cron_auto_bulk" value="1" <?php checked( 1, (int) $cfg['cron_auto_bulk'] ); ?>><div><strong><?php esc_html_e( 'Background WP-Cron Auto Queue', 'eosite-local-image-optimizer' ); ?></strong><span><?php esc_html_e( 'Automatically optimizes existing library in small 5-item batches.', 'eosite-local-image-optimizer' ); ?></span></div></label>
 							<div class="eosite-lio-toggle-card">
 								<div>
+									<strong><label for="eosite-lio-max-width"><?php esc_html_e( 'Max Variant Width (px, 0 = off)', 'eosite-local-image-optimizer' ); ?></label></strong>
+									<input type="number" id="eosite-lio-max-width" name="max_width" min="0" max="4096" step="10" class="small-text" value="<?php echo esc_attr( (string) ( $cfg['max_width'] ?? 0 ) ); ?>">
+									<span><?php esc_html_e( 'Pre-conversion downscale (800–4096, e.g. 2048). Original file stays untouched.', 'eosite-local-image-optimizer' ); ?></span>
+								</div>
+							</div>
+							<div class="eosite-lio-toggle-card">
+								<div>
 									<strong><label for="eosite-lio-skip"><?php esc_html_e( 'Skip CSS Classes', 'eosite-local-image-optimizer' ); ?></label></strong>
 									<input type="text" id="eosite-lio-skip" name="skip_classes" class="regular-text" value="<?php echo esc_attr( (string) $cfg['skip_classes'] ); ?>" placeholder="no-imageforge, skip-avif">
 								</div>
@@ -454,18 +454,36 @@ class Eosite_Lio_Admin {
 								<tr><td><strong>Imagick WebP</strong></td><td><?php echo $codecs['imagick_webp'] ? esc_html__( 'Available', 'eosite-local-image-optimizer' ) : esc_html__( 'Unavailable', 'eosite-local-image-optimizer' ); ?></td></tr>
 								<tr><td><strong>PHP GD AVIF</strong></td><td><?php echo $codecs['gd_avif'] ? esc_html__( 'Available', 'eosite-local-image-optimizer' ) : esc_html__( 'Unavailable', 'eosite-local-image-optimizer' ); ?></td></tr>
 								<tr><td><strong>PHP GD WebP</strong></td><td><?php echo $codecs['gd_webp'] ? esc_html__( 'Available', 'eosite-local-image-optimizer' ) : esc_html__( 'Unavailable', 'eosite-local-image-optimizer' ); ?></td></tr>
-								<tr><td><strong>WP-CLI</strong></td><td><code>wp eosite-lio status</code> &bull; <code>wp eosite-lio optimize</code></td></tr>
+								<tr><td><strong>WP-CLI</strong></td><td><code>wp eosite-lio status</code> &bull; <code>wp eosite-lio optimize</code> &bull; <code>wp eosite-lio cleanup-orphans</code></td></tr>
 							</tbody>
 						</table>
 					</div>
 					<div class="eosite-lio-panel">
 						<h2><?php esc_html_e( 'Restore Originals & Clean Next-Gen Files', 'eosite-local-image-optimizer' ); ?></h2>
-						<p class="eosite-lio-muted"><?php esc_html_e( 'Safely removes all generated .avif and .webp sibling files across full images and thumbnails. Original JPEG/PNG uploads are never modified or deleted.', 'eosite-local-image-optimizer' ); ?></p>
-						<button type="button" class="eosite-lio-btn eosite-lio-btn-danger" id="eosite-lio-revert-btn">
-							<?php esc_html_e( 'Remove All AVIF/WebP Variants', 'eosite-local-image-optimizer' ); ?>
-						</button>
-						<p class="eosite-lio-muted" id="eosite-lio-revert-status" style="margin-top:10px;"></p>
+						<p class="eosite-lio-muted"><?php esc_html_e( 'Safely removes orphan .avif/.webp files whose original JPEG/PNG is missing, or removes all generated variants without touching originals.', 'eosite-local-image-optimizer' ); ?></p>
+						<div style="display:flex;gap:8px;flex-wrap:wrap;">
+							<button type="button" class="eosite-lio-btn eosite-lio-btn-primary" id="eosite-lio-cleanup-orphans-btn">
+								<?php esc_html_e( 'Cleanup Orphan Variants', 'eosite-local-image-optimizer' ); ?>
+							</button>
+							<button type="button" class="eosite-lio-btn eosite-lio-btn-danger" id="eosite-lio-revert-btn">
+								<?php esc_html_e( 'Remove All AVIF/WebP Variants', 'eosite-local-image-optimizer' ); ?>
+							</button>
+						</div>
+						<p class="eosite-lio-muted" id="eosite-lio-orphan-status" style="margin-top:10px;"></p>
+						<p class="eosite-lio-muted" id="eosite-lio-revert-status" style="margin-top:6px;"></p>
 					</div>
+				</div>
+				<div class="eosite-lio-panel">
+					<div class="eosite-lio-panel-head">
+						<h2><?php esc_html_e( 'Settings Blueprint (JSON Export / Import)', 'eosite-local-image-optimizer' ); ?></h2>
+						<button type="button" class="eosite-lio-btn-sm" id="eosite-lio-export-btn"><?php esc_html_e( 'Download Blueprint JSON', 'eosite-local-image-optimizer' ); ?></button>
+					</div>
+					<p class="eosite-lio-muted"><?php esc_html_e( 'Export your quality & delivery profile to JSON or paste a saved blueprint below to apply across client sites.', 'eosite-local-image-optimizer' ); ?></p>
+					<textarea id="eosite-lio-import-json" rows="4" style="width:100%;font-family:monospace;font-size:12px;" placeholder="{ &quot;settings&quot;: { &quot;webp_quality&quot;: 82, &quot;avif_quality&quot;: 68 } }"></textarea>
+					<p style="margin-top:8px;">
+						<button type="button" class="eosite-lio-btn eosite-lio-btn-primary" id="eosite-lio-import-btn"><?php esc_html_e( 'Import Blueprint JSON', 'eosite-local-image-optimizer' ); ?></button>
+						<span class="eosite-lio-muted" id="eosite-lio-blueprint-status" style="display:inline-block;margin-left:10px;"></span>
+					</p>
 				</div>
 			</div>
 		</div>

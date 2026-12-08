@@ -80,6 +80,33 @@ class Eosite_Lio_Rest {
 				'callback'            => array( __CLASS__, 'handle_preview_compare' ),
 			)
 		);
+
+		register_rest_route(
+			'eosite-lio/v1',
+			'/cleanup-orphans',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'permission_callback' => array( __CLASS__, 'can_manage' ),
+				'callback'            => array( __CLASS__, 'handle_cleanup_orphans' ),
+			)
+		);
+
+		register_rest_route(
+			'eosite-lio/v1',
+			'/blueprint',
+			array(
+				array(
+					'methods'             => WP_REST_Server::READABLE,
+					'permission_callback' => array( __CLASS__, 'can_manage' ),
+					'callback'            => array( __CLASS__, 'handle_export_blueprint' ),
+				),
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'permission_callback' => array( __CLASS__, 'can_manage' ),
+					'callback'            => array( __CLASS__, 'handle_import_blueprint' ),
+				),
+			)
+		);
 	}
 
 	/**
@@ -244,6 +271,69 @@ class Eosite_Lio_Rest {
 				'webp_kb'       => $webp_bytes > 0 ? round( $webp_bytes / 1024, 1 ) : null,
 				'avif_kb'       => $avif_bytes > 0 ? round( $avif_bytes / 1024, 1 ) : null,
 				'pct_saved'     => $pct_saved,
+			)
+		);
+	}
+
+	/**
+	 * Remove orphaned .avif/.webp variants whose source .jpg/.png no longer exists.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function handle_cleanup_orphans() {
+		$res = Eosite_Lio_Engine::cleanup_orphans();
+		return rest_ensure_response(
+			array(
+				'removed'      => (int) $res['removed'],
+				'scanned'      => (int) $res['scanned'],
+				'reclaimed_kb' => round( ( (int) $res['reclaimed_bytes'] ) / 1024, 1 ),
+				'message'      => sprintf(
+					/* translators: 1: removed file count, 2: scanned variant count */
+					__( 'Removed %1$d orphaned variants across %2$d scanned next-gen files.', 'eosite-local-image-optimizer' ),
+					(int) $res['removed'],
+					(int) $res['scanned']
+				),
+			)
+		);
+	}
+
+	/**
+	 * Export ImageForge settings blueprint JSON.
+	 *
+	 * @return WP_REST_Response
+	 */
+	public static function handle_export_blueprint() {
+		return rest_ensure_response(
+			array(
+				'plugin'      => 'eosite-local-image-optimizer',
+				'version'     => EOSITE_LIO_VERSION,
+				'exported_at' => gmdate( 'c' ),
+				'settings'    => Eosite_Lio_Engine::get_settings(),
+			)
+		);
+	}
+
+	/**
+	 * Import ImageForge settings blueprint JSON cleanly.
+	 *
+	 * @param WP_REST_Request $req Request object.
+	 * @return WP_REST_Response
+	 */
+	public static function handle_import_blueprint( WP_REST_Request $req ) {
+		$body = $req->get_json_params();
+		if ( ! is_array( $body ) ) {
+			return new WP_REST_Response( array( 'message' => __( 'Invalid JSON blueprint payload.', 'eosite-local-image-optimizer' ) ), 400 );
+		}
+		$raw_settings = ( isset( $body['settings'] ) && is_array( $body['settings'] ) ) ? $body['settings'] : $body;
+		$clean        = Eosite_Lio_Engine::sanitize_settings( $raw_settings );
+		update_option( EOSITE_LIO_OPT_CFG, $clean, false );
+		Eosite_Lio_Engine::sync_cron_schedule( ! empty( $clean['cron_auto_bulk'] ) );
+
+		return rest_ensure_response(
+			array(
+				'imported' => true,
+				'settings' => $clean,
+				'message'  => __( 'ImageForge blueprint imported and applied.', 'eosite-local-image-optimizer' ),
 			)
 		);
 	}

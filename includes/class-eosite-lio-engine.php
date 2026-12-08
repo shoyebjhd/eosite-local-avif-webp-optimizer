@@ -52,10 +52,35 @@ class Eosite_Lio_Engine {
 			'auto_avif'       => 1,
 			'webp_quality'    => 82,
 			'avif_quality'    => 68,
+			'max_width'       => 0,
 			'picture_rewrite' => 1,
 			'lcp_priority'    => 1,
 			'cron_auto_bulk'  => 0,
 			'skip_classes'    => 'no-imageforge, skip-avif',
+		);
+	}
+
+	/**
+	 * Sanitize and validate incoming ImageForge settings payload.
+	 *
+	 * @param array<string, mixed> $input Raw settings input.
+	 * @return array<string, mixed>
+	 */
+	public static function sanitize_settings( $input ) {
+		$in    = is_array( $input ) ? $input : array();
+		$raw_w = isset( $in['max_width'] ) ? absint( $in['max_width'] ) : 0;
+		$max_w = $raw_w > 0 ? max( 800, min( 4096, $raw_w ) ) : 0;
+
+		return array(
+			'auto_webp'       => ! empty( $in['auto_webp'] ) ? 1 : 0,
+			'auto_avif'       => ! empty( $in['auto_avif'] ) ? 1 : 0,
+			'webp_quality'    => isset( $in['webp_quality'] ) ? max( 40, min( 98, absint( $in['webp_quality'] ) ) ) : 82,
+			'avif_quality'    => isset( $in['avif_quality'] ) ? max( 35, min( 95, absint( $in['avif_quality'] ) ) ) : 68,
+			'max_width'       => $max_w,
+			'picture_rewrite' => ! empty( $in['picture_rewrite'] ) ? 1 : 0,
+			'lcp_priority'    => ! empty( $in['lcp_priority'] ) ? 1 : 0,
+			'cron_auto_bulk'  => ! empty( $in['cron_auto_bulk'] ) ? 1 : 0,
+			'skip_classes'    => isset( $in['skip_classes'] ) ? sanitize_text_field( (string) $in['skip_classes'] ) : 'no-imageforge, skip-avif',
 		);
 	}
 
@@ -112,6 +137,7 @@ class Eosite_Lio_Engine {
 		$cfg     = self::get_settings();
 		$codecs  = self::probe_codecs();
 		$orig_sz = (int) filesize( $abs_path );
+		$max_w   = ! empty( $cfg['max_width'] ) ? max( 800, min( 4096, absint( $cfg['max_width'] ) ) ) : 0;
 		$made    = 0;
 		$saved   = 0;
 		$formats = array();
@@ -145,6 +171,9 @@ class Eosite_Lio_Engine {
 						$im->autoOrient();
 					}
 					$im->stripImage();
+					if ( $max_w > 0 && $im->getImageWidth() > $max_w ) {
+						$im->resizeImage( $max_w, 0, \Imagick::FILTER_LANCZOS, 1 );
+					}
 					$im->setImageFormat( strtoupper( $fmt ) );
 					$im->setImageCompressionQuality( $meta['q'] );
 					$ok = $im->writeImage( $dest );
@@ -155,13 +184,24 @@ class Eosite_Lio_Engine {
 				}
 			}
 
-			if ( ! $ok && function_exists( 'imagecreatefromjpeg' ) ) {
+			if ( ! $ok && ( function_exists( 'imagecreatefromjpeg' ) || function_exists( 'imagecreatefrompng' ) ) ) {
 				$img = ( 'image/jpeg' === $mime )
 					? ( function_exists( 'imagecreatefromjpeg' ) ? imagecreatefromjpeg( $abs_path ) : false )
 					: ( function_exists( 'imagecreatefrompng' ) ? imagecreatefrompng( $abs_path ) : false );
 				if ( $img ) {
 					if ( function_exists( 'imagepalettetotruecolor' ) ) {
 						imagepalettetotruecolor( $img );
+					}
+					if ( $max_w > 0 && imagesx( $img ) > $max_w && function_exists( 'imagescale' ) ) {
+						$scaled = imagescale( $img, $max_w );
+						if ( false !== $scaled ) {
+							imagedestroy( $img );
+							$img = $scaled;
+						}
+					}
+					if ( 'image/png' === $mime && function_exists( 'imagealphablending' ) && function_exists( 'imagesavealpha' ) ) {
+						imagealphablending( $img, false );
+						imagesavealpha( $img, true );
 					}
 					if ( 'avif' === $fmt && function_exists( 'imageavif' ) ) {
 						$ok = imageavif( $img, $dest, $meta['q'] );
@@ -407,7 +447,64 @@ class Eosite_Lio_Engine {
 	}
 
 	/**
-	 * Wrap local content <img> tags in native <picture> elements and apply LCP fetchpriority.
+	 * Remove orphaned .avif/.webp variants whose source .jpg/.jpeg/.png file no longer exists on disk.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function cleanup_orphans() {
+		$uploads = wp_upload_dir();
+		$basedir = isset( $uploads['basedir'] ) ? (string) $uploads['basedir'] : '';
+		$removed = 0;
+		$bytes   = 0;
+		$scanned = 0;
+
+		if ( '' === $basedir || ! is_dir( $basedir ) ) {
+			return array(
+				'removed'         => 0,
+				'reclaimed_bytes' => 0,
+				'scanned'         => 0,
+			);
+		}
+
+		try {
+			$it = new \RecursiveIteratorIterator(
+				new \RecursiveDirectoryIterator( $basedir, \FilesystemIterator::SKIP_DOTS )
+			);
+			foreach ( $it as $file ) {
+				if ( ! $file->isFile() ) {
+					continue;
+				}
+				$path = $file->getPathname();
+				if ( ! preg_match( '/\.(?:avif|webp)$/i', $path ) ) {
+					continue;
+				}
+				++$scanned;
+				$source_candidate = substr( $path, 0, -5 );
+				if ( ! preg_match( '/\.(?:jpe?g|png)$/i', $source_candidate ) ) {
+					continue;
+				}
+				if ( ! file_exists( $source_candidate ) ) {
+					$sz = (int) @filesize( $path );
+					wp_delete_file( $path );
+					if ( ! file_exists( $path ) ) {
+						++$removed;
+						$bytes += max( 0, $sz );
+					}
+				}
+			}
+		} catch ( \Exception $e ) {
+			// Skip unreadable directories gracefully.
+		}
+
+		return array(
+			'removed'         => $removed,
+			'reclaimed_bytes' => $bytes,
+			'scanned'         => $scanned,
+		);
+	}
+
+	/**
+	 * Wrap local content <img> tags in native <picture> elements (including responsive srcset) and apply LCP fetchpriority.
 	 *
 	 * @param string $content Post HTML content.
 	 * @return string
@@ -432,14 +529,17 @@ class Eosite_Lio_Engine {
 		$first_img             = ! empty( $cfg['lcp_priority'] ) && ! $has_existing_priority;
 
 		return (string) preg_replace_callback(
-			'/<img\b([^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png))["\'][^>]*)>/i',
+			'/(<picture\b[^>]*>.*?<\/picture>)|(<img\b[^>]*\bsrc=["\']([^"\']+\.(?:jpe?g|png)(?:\?[^"\']*)?)["\'][^>]*>)/is',
 			static function ( $m ) use ( $baseurl, $basedir, $skip_tokens, &$first_img ) {
+				if ( ! empty( $m[1] ) ) {
+					return $m[1];
+				}
+				$img_tag = $m[2];
 				foreach ( $skip_tokens as $tok ) {
-					if ( '' !== $tok && false !== strpos( $m[0], $tok ) ) {
-						return $m[0];
+					if ( '' !== $tok && false !== strpos( $img_tag, $tok ) ) {
+						return $img_tag;
 					}
 				}
-				$img_tag = $m[0];
 				if ( $first_img ) {
 					$first_img = false;
 					if ( false === stripos( $img_tag, 'fetchpriority' ) ) {
@@ -447,18 +547,64 @@ class Eosite_Lio_Engine {
 					}
 					$img_tag = (string) preg_replace( '/\s*loading=["\']lazy["\']/i', '', $img_tag );
 				}
-				$src = $m[2];
-				if ( 0 !== strpos( $src, $baseurl ) ) {
-					return $img_tag;
+
+				$src_raw = (string) ( $m[3] ?? '' );
+				$src     = (string) preg_replace( '/\?.*$/', '', $src_raw );
+
+				$srcset_raw = '';
+				if ( preg_match( '/\bsrcset=["\']([^"\']+)["\']/i', $img_tag, $sm ) ) {
+					$srcset_raw = trim( $sm[1] );
 				}
-				$rel     = ltrim( substr( $src, strlen( $baseurl ) ), '/' );
-				$abs     = $basedir . $rel;
-				$sources = '';
-				if ( file_exists( $abs . '.avif' ) ) {
-					$sources .= '<source srcset="' . esc_url( $src . '.avif' ) . '" type="image/avif">';
+				$sizes_val = '';
+				if ( preg_match( '/\bsizes=["\']([^"\']+)["\']/i', $img_tag, $szm ) ) {
+					$sizes_val = trim( $szm[1] );
 				}
-				if ( file_exists( $abs . '.webp' ) ) {
-					$sources .= '<source srcset="' . esc_url( $src . '.webp' ) . '" type="image/webp">';
+
+				$avif_entries = array();
+				$webp_entries = array();
+
+				if ( '' !== $srcset_raw ) {
+					foreach ( explode( ',', $srcset_raw ) as $cand ) {
+						$cand = trim( $cand );
+						if ( '' === $cand ) {
+							continue;
+						}
+						$parts    = preg_split( '/\s+/', $cand, 2 );
+						$cand_url = (string) preg_replace( '/\?.*$/', '', (string) ( $parts[0] ?? '' ) );
+						$desc     = isset( $parts[1] ) ? trim( (string) $parts[1] ) : '';
+						if ( 0 !== strpos( $cand_url, $baseurl ) || ! preg_match( '/\.(?:jpe?g|png)$/i', $cand_url ) ) {
+							continue;
+						}
+						$rel = ltrim( substr( $cand_url, strlen( $baseurl ) ), '/' );
+						$abs = $basedir . $rel;
+						$sfx = '' !== $desc ? ( ' ' . esc_attr( $desc ) ) : '';
+						if ( file_exists( $abs . '.avif' ) ) {
+							$avif_entries[] = esc_url( $cand_url . '.avif' ) . $sfx;
+						}
+						if ( file_exists( $abs . '.webp' ) ) {
+							$webp_entries[] = esc_url( $cand_url . '.webp' ) . $sfx;
+						}
+					}
+				}
+
+				if ( empty( $avif_entries ) && empty( $webp_entries ) && 0 === strpos( $src, $baseurl ) ) {
+					$rel = ltrim( substr( $src, strlen( $baseurl ) ), '/' );
+					$abs = $basedir . $rel;
+					if ( file_exists( $abs . '.avif' ) ) {
+						$avif_entries[] = esc_url( $src . '.avif' );
+					}
+					if ( file_exists( $abs . '.webp' ) ) {
+						$webp_entries[] = esc_url( $src . '.webp' );
+					}
+				}
+
+				$sizes_attr = ( '' !== $sizes_val && '' !== $srcset_raw ) ? ( ' sizes="' . esc_attr( $sizes_val ) . '"' ) : '';
+				$sources    = '';
+				if ( ! empty( $avif_entries ) ) {
+					$sources .= '<source srcset="' . implode( ', ', $avif_entries ) . '"' . $sizes_attr . ' type="image/avif">';
+				}
+				if ( ! empty( $webp_entries ) ) {
+					$sources .= '<source srcset="' . implode( ', ', $webp_entries ) . '"' . $sizes_attr . ' type="image/webp">';
 				}
 				return '' !== $sources ? ( '<picture>' . $sources . $img_tag . '</picture>' ) : $img_tag;
 			},

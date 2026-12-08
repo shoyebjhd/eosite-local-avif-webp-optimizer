@@ -4,7 +4,7 @@ Tags: webp, avif, image compression, image optimization, core web vitals
 Requires at least: 6.2
 Tested up to: 7.1
 Requires PHP: 7.4
-Stable tag: 2.5.0
+Stable tag: 2.6.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -39,8 +39,9 @@ Inspect server codec capabilities or run headless bulk optimization from SSH or 
 
 `wp eosite-lio status`
 `wp eosite-lio optimize`
+`wp eosite-lio cleanup-orphans`
 
-Authenticated administrators (`manage_options`) can also query `POST /wp-json/eosite-lio/v1/preview-compare`, `POST /wp-json/eosite-lio/v1/bulk-step`, `POST /wp-json/eosite-lio/v1/convert-single`, `POST /wp-json/eosite-lio/v1/toggle-cron`, and `POST /wp-json/eosite-lio/v1/revert-all`.
+Authenticated administrators (`manage_options`) can also query `POST /wp-json/eosite-lio/v1/preview-compare`, `POST /wp-json/eosite-lio/v1/bulk-step`, `POST /wp-json/eosite-lio/v1/convert-single`, `POST /wp-json/eosite-lio/v1/toggle-cron`, `POST /wp-json/eosite-lio/v1/revert-all`, `POST /wp-json/eosite-lio/v1/cleanup-orphans`, and `GET/POST /wp-json/eosite-lio/v1/blueprint`.
 
 ### Privacy & External Services
 
@@ -89,6 +90,11 @@ ImageForge automatically detects your server's active `Imagick` and `GD` codecs.
 
 == Changelog ==
 
+= 2.6.0 =
+* Added **Responsive `<source srcset>` & `sizes` Rewriting** in `<picture>` delivery so every matching `-WxH` `.avif`/`.webp` thumbnail on disk preserves width/density descriptors (`300w`, `768w`, `2x`) and `sizes` attributes.
+* Added **Pre-Conversion Max-Dimension Downscale** (`max_width` `0` or `800–4096` px) using Imagick Lanczos or GD `imagescale` to cap oversized `.avif`/`.webp` variants without altering original uploads.
+* Added **Orphan Variant Cleanup** (`POST /eosite-lio/v1/cleanup-orphans` & `wp eosite-lio cleanup-orphans`) via `wp_delete_file()` and **Settings Blueprint JSON Export/Import** (`GET/POST /eosite-lio/v1/blueprint`).
+
 = 2.5.0 =
 * Added **Before / After Compression Inspector** panel in ImageForge Studio powered by the new `POST /eosite-lio/v1/preview-compare` REST endpoint displaying exact Original vs. WebP vs. AVIF KB and net percentage savings.
 * Expanded plugin documentation, WP-CLI usage examples, and SEO metadata across the Studio and readme.
@@ -107,6 +113,9 @@ ImageForge automatically detects your server's active `Imagick` and `GD` codecs.
 * Added real-time bulk optimization stream, Media Library savings column, and `<picture>` LCP `fetchpriority="high"` hints.
 
 == Upgrade Notice ==
+
+= 2.6.0 =
+Adds responsive <source srcset> rewriting, pre-conversion max-width downscaling, orphan AVIF/WebP cleanup, and JSON blueprint export/import.
 
 = 2.5.0 =
 Adds the Before / After Compression Inspector (`POST /eosite-lio/v1/preview-compare`) for side-by-side Original vs. WebP vs. AVIF byte savings verification and full WordPress 7.1 compatibility.

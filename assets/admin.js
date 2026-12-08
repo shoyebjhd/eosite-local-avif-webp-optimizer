@@ -323,4 +323,109 @@
 			}
 		});
 	}
+
+	var orphanBtn = document.getElementById('eosite-lio-cleanup-orphans-btn');
+	var orphanStatus = document.getElementById('eosite-lio-orphan-status');
+	if (orphanBtn && cfg) {
+		orphanBtn.addEventListener('click', async function () {
+			orphanBtn.disabled = true;
+			if (orphanStatus) {
+				orphanStatus.textContent = cfg.i18n.cleaning || 'Scanning...';
+			}
+			try {
+				var res = await fetch(cfg.restRoot + 'cleanup-orphans', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-WP-Nonce': cfg.nonce
+					},
+					body: JSON.stringify({})
+				});
+				var data = await res.json();
+				var msg = (data && data.message) ? data.message : 'Orphan cleanup finished.';
+				if (orphanStatus) {
+					orphanStatus.textContent = msg + (data && typeof data.reclaimed_kb !== 'undefined' ? ' (' + data.reclaimed_kb + ' KB freed)' : '');
+				}
+				showToast(msg);
+			} catch (err) {
+				if (orphanStatus) {
+					orphanStatus.textContent = 'Error: ' + err.message;
+				}
+			} finally {
+				orphanBtn.disabled = false;
+			}
+		});
+	}
+
+	var exportBtn = document.getElementById('eosite-lio-export-btn');
+	var importBtn = document.getElementById('eosite-lio-import-btn');
+	var importArea = document.getElementById('eosite-lio-import-json');
+	var bpStatus = document.getElementById('eosite-lio-blueprint-status');
+
+	if (exportBtn && cfg) {
+		exportBtn.addEventListener('click', async function () {
+			exportBtn.disabled = true;
+			try {
+				var res = await fetch(cfg.restRoot + 'blueprint', {
+					method: 'GET',
+					headers: { 'X-WP-Nonce': cfg.nonce }
+				});
+				var data = await res.json();
+				var json = JSON.stringify(data, null, 2);
+				if (importArea) {
+					importArea.value = json;
+				}
+				var blob = new Blob([json], { type: 'application/json' });
+				var url = URL.createObjectURL(blob);
+				var a = document.createElement('a');
+				a.href = url;
+				a.download = 'imageforge-blueprint.json';
+				document.body.appendChild(a);
+				a.click();
+				a.remove();
+				URL.revokeObjectURL(url);
+				showToast('Blueprint exported.');
+			} finally {
+				exportBtn.disabled = false;
+			}
+		});
+	}
+
+	if (importBtn && importArea && cfg) {
+		importBtn.addEventListener('click', async function () {
+			var parsed;
+			try {
+				parsed = JSON.parse(importArea.value || '{}');
+			} catch (e) {
+				showToast(cfg.i18n.blueprintErr || 'Invalid JSON.');
+				return;
+			}
+			importBtn.disabled = true;
+			try {
+				var res = await fetch(cfg.restRoot + 'blueprint', {
+					method: 'POST',
+					headers: {
+						'Content-Type': 'application/json',
+						'X-WP-Nonce': cfg.nonce
+					},
+					body: JSON.stringify(parsed)
+				});
+				var data = await res.json();
+				if (!res.ok) {
+					throw new Error((data && data.message) || 'Import failed');
+				}
+				if (bpStatus) {
+					bpStatus.textContent = data.message || 'Imported.';
+				}
+				showToast(data.message || 'Blueprint imported.');
+				setTimeout(function () { window.location.reload(); }, 600);
+			} catch (err) {
+				if (bpStatus) {
+					bpStatus.textContent = 'Error: ' + err.message;
+				}
+			} finally {
+				importBtn.disabled = false;
+			}
+		});
+	}
 })();
