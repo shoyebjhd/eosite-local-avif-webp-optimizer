@@ -280,6 +280,7 @@ class Eosite_Lio_Admin {
 				'post_mime_type' => array( 'image/jpeg', 'image/png' ),
 				'post_status'    => 'inherit',
 				'posts_per_page' => 1,
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Admin Studio coverage counter (LIMIT 1).
 				'meta_key'       => '_eosite_lio_done',
 				'fields'         => 'ids',
 			)

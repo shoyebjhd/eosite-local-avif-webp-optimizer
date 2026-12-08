@@ -357,6 +357,7 @@ class Eosite_Lio_Engine {
 				'post_type'      => 'attachment',
 				'post_mime_type' => array( 'image/jpeg', 'image/png' ),
 				'post_status'    => 'inherit',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Admin batch revert query (LIMIT 10).
 				'meta_key'       => '_eosite_lio_done',
 				'posts_per_page' => 10,
 				'paged'          => 1,
@@ -415,6 +416,7 @@ class Eosite_Lio_Engine {
 				'posts_per_page' => 5,
 				'orderby'        => 'ID',
 				'order'          => 'ASC',
+				// phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- Background WP-Cron batch query (LIMIT 5).
 				'meta_query'     => array(
 					array(
 						'key'     => '_eosite_lio_done',
