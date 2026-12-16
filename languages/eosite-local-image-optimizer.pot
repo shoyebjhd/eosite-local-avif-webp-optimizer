@@ -2,397 +2,265 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: EOSITE ImageForge – Local AVIF & WebP Optimizer 3.0.0\n"
+"Project-Id-Version: EOSITE Local Image Optimizer 3.1.0\n"
 "Report-Msgid-Bugs-To: https://eosite.com/open-source/\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
 "X-Domain: eosite-local-image-optimizer\n"
 
-#: includes/class-eosite-lio-admin.php:64
-msgid "ImageForge Savings"
+#: includes/class-eosite-lio-admin.php
+msgid "Optimize AVIF/WebP (EOSITE)"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:83
-msgid "ImageForge Studio"
+#: includes/class-eosite-lio-admin.php
+msgid "Restore Originals (EOSITE)"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:94
-msgid "EOSITE ImageForge Studio"
+#: includes/class-eosite-lio-admin.php
+msgid "EOSITE Local Image Optimizer processed %d attachment."
+msgid_plural "EOSITE Local Image Optimizer processed %d attachments."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Restored original-only delivery for %d attachment."
+msgid_plural "Restored original-only delivery for %d attachments."
+msgstr[0] ""
+msgstr[1] ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "EOSITE Local Image Optimizer"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:95 includes/class-eosite-lio-admin.php:195
-msgid "ImageForge"
+#: includes/class-eosite-lio-admin.php
+msgid "Local Optimizer"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:120
-msgid "Optimizing Media Library batch with local codecs..."
+#: includes/class-eosite-lio-admin.php
+msgid "Optimizer Studio"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:121
+#: includes/class-eosite-lio-admin.php
+msgid "Open Local Image Optimizer"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Optimizing Media Library batch with local codecs…"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
 msgid "Bulk local AVIF/WebP optimization complete."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:122
-msgid "Removing generated AVIF/WebP siblings safely..."
+#: includes/class-eosite-lio-admin.php
+msgid "Removing generated AVIF/WebP siblings safely…"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:123
+#: includes/class-eosite-lio-admin.php
 msgid "All generated AVIF/WebP variants removed. Originals intact."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:124
+#: includes/class-eosite-lio-admin.php
 msgid "Copied to clipboard."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:125
-msgid "Delete all generated .avif and .webp files and restore original-only delivery? Your original JPEG/PNG files will NOT be touched."
+#: includes/class-eosite-lio-admin.php
+msgid "Scanning uploads for orphaned AVIF/WebP files…"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:126
-msgid "Scanning uploads for orphaned AVIF/WebP files..."
+#: includes/class-eosite-lio-admin.php
+msgid "Recalculating exact disk-verified statistics…"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:127 includes/class-eosite-lio-rest.php:335
+#: includes/class-eosite-lio-admin.php
+msgid "Auditing front-page HTML for Core Web Vitals…"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Optimizing theme and custom wp-content image folders…"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Inspecting attachment variants…"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
 msgid "Invalid JSON blueprint payload."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:146
-msgid "Optimize AVIF/WebP"
+#: includes/class-eosite-lio-admin.php
+msgid "Blueprint exported."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:153
-msgid "Restore Original"
+#: includes/class-eosite-lio-admin.php
+msgid "Blueprint imported."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:222
-msgid "Original Only"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:249
-msgid "Compression profile and delivery rules saved."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:304
-msgid "ZERO-QUOTA LOCAL AVIF & WEBP STUDIO"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:307
-msgid "EOSITE ImageForge Optimizer"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:308
-msgid "Unlimited server-side AVIF & WebP conversion via Imagick or PHP GD with EXIF stripping, background WP-Cron queuing, native <picture> tags, and zero external API limits."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:312
-msgid "Run Bulk Library Optimization"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:315
-msgid "Resume Bulk Queue"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:315
+#: includes/class-eosite-lio-admin.php
 msgid "Pause Queue"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:320
-msgid "Optimization Readiness Checklist"
+#: includes/class-eosite-lio-admin.php
+msgid "Resume Queue"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:324
-msgid "Local Codecs Detected"
+#: includes/class-eosite-lio-admin.php
+msgid "Paused."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:331
-msgid "Next-Gen Delivery Active"
+#: includes/class-eosite-lio-admin.php
+msgid "Resumed."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:332
-msgid "<picture> tags & LCP priority active"
+#: includes/class-eosite-lio-admin.php
+msgid "Error updating pause state."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:332
-msgid "Server rewrite rules ready"
+#: includes/class-eosite-lio-admin.php
+msgid "Original kept"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:338
-msgid "Library Coverage & Queue"
+#: includes/class-eosite-lio-admin.php
+msgid "Saved"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:339
-msgid "Background WP-Cron queue running"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:339
-msgid "On-upload auto conversion active"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:351
-msgid "Library Coverage"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:353
+#: includes/class-eosite-lio-admin.php
 msgid "attachments"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:357
-msgid "Bandwidth Reclaimed"
+#: includes/class-eosite-lio-admin.php
+msgid "Plus %d theme/folder variants"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:359
-msgid "Net bytes saved vs originals"
+#: includes/class-eosite-lio-admin.php
+msgid "Paused after %d attachments. Click Resume Queue to continue."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:362
-msgid "Next-Gen Files Built"
+#: includes/class-eosite-lio-admin.php
+msgid "%1$d attachments inspected (%2$d remaining)…"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:364
-msgid "Full-size + thumbnail variants"
+#: includes/class-eosite-lio-admin.php
+msgid "Estimated savings vs JPEG: ~%d%%"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:367
-msgid "Server Codecs"
+#: includes/class-eosite-lio-admin.php
+msgid "No JPEG/PNG attachment found in the Media Library yet."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:373
-msgid "Engine: Imagick"
+#: includes/class-eosite-lio-admin.php
+msgid "No AVIF or WebP variants built yet for this attachment — click \"Optimize & Compare\" to generate them."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:373
-msgid "Engine: PHP GD"
+#: includes/class-eosite-lio-admin.php
+msgid "Original"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:377
-msgid "ImageForge Sections"
+#: includes/class-eosite-lio-admin.php
+msgid "Not built"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:378
-msgid "Bulk Studio & Live Stream"
+#: includes/class-eosite-lio-admin.php
+msgid "CWV Image Readiness Score"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:379
+#: includes/class-eosite-lio-admin.php
+msgid "Images"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Next-Gen Ready"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Missing Dimensions"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Hero fetchpriority=\"high\""
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Yes"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "No"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Set"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Missing"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Enable Uploads .htaccess Rules"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Disable Uploads .htaccess Rules"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Active"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Inactive"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "files deleted"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "KB freed"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Error:"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Recent attachments…"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Recalculate Stats from Disk"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Bulk Queue & Folders"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
+msgid "Visual Inspector & CWV Audit"
+msgstr ""
+
+#: includes/class-eosite-lio-admin.php
 msgid "Compression & Delivery"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:380
-msgid "Server Rewrite Rules"
+#: includes/class-eosite-lio-admin.php
+msgid "Zero-PHP Server Rules"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:381
-msgid "Maintenance & Diagnostics"
+#: includes/class-eosite-lio-admin.php
+msgid "Diagnostics, CLI & Blueprint"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:387
-msgid "Bulk Optimizer Ready — click \"Run Bulk Library Optimization\" or enable background WP-Cron queuing."
+#: includes/class-eosite-lio-health.php
+msgid "Image Optimization"
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:394
-msgid "Background WP-Cron Queue (processes 5 unoptimized attachments every 5 minutes automatically)"
+#: includes/class-eosite-lio-rest.php
+msgid "Recounted %1$d next-gen files (%2$s MB reclaimed) across %3$d attachments."
 msgstr ""
 
-#: includes/class-eosite-lio-admin.php:397
-msgid "Last background run: %s UTC"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:405
-msgid "Before / After Compression Inspector"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:407
-msgid "Attachment ID (blank = latest)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:408
-msgid "Compare Formats"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:411
-msgid "Click \"Compare Formats\" to inspect exact Original vs WebP vs AVIF byte savings for an attachment."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:418
-msgid "Compression Profiles & Delivery Rules"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:420
-msgid "Ultra Slim (72 / 58)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:421
-msgid "Balanced (82 / 68)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:422
-msgid "Studio Crisp (90 / 78)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:430
-msgid "WebP Quality"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:438
-msgid "AVIF Quality"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:447
-msgid "Auto-Optimize AVIF on Upload"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:447
-msgid "Generates .avif siblings for full image & thumbnails."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:448
-msgid "Auto-Optimize WebP on Upload"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:448
-msgid "Universal fallback when AVIF is unsupported."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:449
-msgid "Native <picture> Content Delivery"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:449
-msgid "Serves AVIF then WebP via standard HTML <picture>."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:450
-msgid "Inline CSS background-image WebP/AVIF"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:450
-msgid "Upgrades inline style url(...) backgrounds when converted files exist."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:451
-msgid "LCP Hero fetchpriority=\"high\""
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:451
-msgid "Removes lazy-load and boosts priority on first content image."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:452
-msgid "Background WP-Cron Auto Queue"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:452
-msgid "Automatically optimizes existing library in small 5-item batches."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:455
-msgid "Max Variant Width (px, 0 = off)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:457
-msgid "Pre-conversion downscale (800–4096, e.g. 2048). Original file stays untouched."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:462
-msgid "Skip CSS Classes"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:467
-msgid "Save Compression Profile"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:476
-msgid "Apache / LiteSpeed (.htaccess)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:477 includes/class-eosite-lio-admin.php:485
-msgid "Copy Rules"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:479
-msgid "Optional zero-PHP serving: serves .avif/.webp with Vary: Accept directly from disk."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:484
-msgid "Nginx Configuration"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:487
-msgid "Serve next-gen variants transparently via Accept header negotiation without changing URLs."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:496
-msgid "Server Codec & WP-CLI Matrix"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:499 includes/class-eosite-lio-admin.php:500 includes/class-eosite-lio-admin.php:501 includes/class-eosite-lio-admin.php:502
-msgid "Available"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:499 includes/class-eosite-lio-admin.php:500 includes/class-eosite-lio-admin.php:501 includes/class-eosite-lio-admin.php:502
-msgid "Unavailable"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:508
-msgid "Restore Originals & Clean Next-Gen Files"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:509
-msgid "Safely removes orphan .avif/.webp files whose original JPEG/PNG is missing, or removes all generated variants without touching originals."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:512
-msgid "Cleanup Orphan Variants"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:515
-msgid "Remove All AVIF/WebP Variants"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:524
-msgid "Settings Blueprint (JSON Export / Import)"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:525
-msgid "Download Blueprint JSON"
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:527
-msgid "Export your quality & delivery profile to JSON or paste a saved blueprint below to apply across client sites."
-msgstr ""
-
-#: includes/class-eosite-lio-admin.php:530
-msgid "Import Blueprint JSON"
-msgstr ""
-
-#: includes/class-eosite-lio-engine.php:38
-msgid "Every 5 Minutes (EOSITE ImageForge)"
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:211
-msgid "Background WP-Cron optimization queue enabled."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:212
-msgid "Background WP-Cron optimization queue paused."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:227
-msgid "Invalid attachment ID."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:302
-msgid "Removed %1$d orphaned variants across %2$d scanned next-gen files."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:346
-msgid "ImageForge blueprint imported and applied."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:371
-msgid "Bulk optimization paused."
-msgstr ""
-
-#: includes/class-eosite-lio-rest.php:372
-msgid "Bulk optimization resumed."
+#: includes/class-eosite-lio-engine.php
+msgid "Every 5 Minutes (EOSITE Local Image Optimizer)"
 msgstr ""

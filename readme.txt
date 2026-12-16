@@ -1,129 +1,116 @@
-=== EOSITE ImageForge – Local AVIF & WebP Optimizer ===
+=== EOSITE Local Image Optimizer ===
 Contributors: abdullahalshoyeb
 Tags: webp, avif, image compression, image optimization, core web vitals
 Requires at least: 6.2
 Tested up to: 7.2
 Requires PHP: 7.4
-Stable tag: 3.0.0
+Stable tag: 3.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Unlimited local AVIF & WebP image optimizer using Imagick/GD codecs, EXIF stripping, Before/After inspector, WP-Cron queuing & <picture> delivery.
+Convert JPEG & PNG images locally to AVIF & WebP via Imagick or GD with content-aware quality, responsive picture tags, LCP audit & server rewrites.
 
 == Description ==
 
-**EOSITE ImageForge – Local AVIF & WebP Optimizer** converts JPEG and PNG uploads (along with every registered WordPress and WooCommerce thumbnail size) directly into next-generation **AVIF** and **WebP** files on your own server using native PHP **Imagick** or **GD** codecs.
+**EOSITE Local Image Optimizer** converts JPEG and PNG uploads (along with every registered WordPress and WooCommerce thumbnail size, unscaled `-scaled` originals, Media Editor crops/rotations, and active theme asset folders) directly into next-generation **AVIF** and **WebP** files on your own web server using native PHP **Imagick** or **GD** codecs.
 
-There are **zero monthly image credits, zero megabyte caps, zero API keys, and zero external cloud roundtrips**. Your photography, product catalog, and client uploads stay 100% private on your hosting server while cutting image payloads by 40%–80% to accelerate **Largest Contentful Paint (LCP)** and overall **Core Web Vitals**.
+There are **zero monthly image credits, zero megabyte caps, zero API keys, and zero external cloud roundtrips**. Unlike freemium optimizers that paywall AVIF, bulk queues, theme folders, or background processing, every capability runs 100% locally on your server with full transparency.
 
-### Ideal Use Cases
+### What Makes EOSITE Local Image Optimizer Stand Out
 
-* **WooCommerce Product Catalogs:** Optimize thousands of product gallery images and cropped catalog thumbnails locally without hitting per-image cloud billing tiers.
-* **High-Traffic Content Publishers & Blogs:** Serve ultra-lightweight AVIF to Chrome, Firefox, Edge, and Safari while delivering WebP fallbacks and preserving original JPEG/PNG files safely on disk.
-* **Privacy-Conscious Agencies & Enterprise Sites:** Meet strict data residency and compliance rules by encoding every image exclusively inside your own PHP runtime with zero external SaaS transfers.
-* **Core Web Vitals Optimization:** Pair next-gen `<picture>` delivery with automatic hero `fetchpriority="high"` hints and server-level `.htaccess` or Nginx rewrite rules for near-zero TTFB overhead.
+* **Full-Site Block Theme (FSE), WooCommerce & Interactivity API Lightbox Safety:** Hooks `the_content`, `render_block`, `post_thumbnail_html`, `wp_get_attachment_image`, `woocommerce_single_product_image_thumbnail_html`, and `elementor/widget/render_content` so Block Theme headers, footers, WooCommerce galleries, and featured images serve `<picture>` elements with responsive `srcset` and `sizes`—while automatically keeping WordPress Core's Interactivity API Lightbox (`core/image`) intact and avoiding false LCP promotion on small logos/avatars.
+* **Content-Aware Graphic PNG, GD EXIF Orientation & ICC Color Profile Guard:** Automatically detects transparent or palette-indexed PNG logos/UI graphics and boosts encoding precision to prevent banding, preserves Display-P3 / AdobeRGB ICC color profiles in Imagick while stripping bloated camera EXIF/GPS metadata, auto-orients smartphone JPEGs in PHP GD fallback, and detects/skips animated PNGs (`acTL`).
+* **Visual Before / After Split-Slider Inspector:** Pick any recent attachment or enter an ID in **Media -> Local Optimizer -> Visual Inspector & CWV Audit** to drag or keyboard-scrub a live split-screen divider comparing **Original vs. AVIF vs. WebP**, complete with per-format byte reduction bars and 1-click re-encoding.
+* **Built-In Core Web Vitals (LCP & CLS) Image Auditor:** Scans rendered front-page markup to verify AVIF/WebP readiness, hero `fetchpriority="high"` promotion, lazy-load conflicts on above-the-fold images, and missing `width`/`height` attributes (auto-injecting intrinsic dimensions and `decoding="async"` to eliminate Cumulative Layout Shift).
+* **Theme & Custom `wp-content` Folder Optimizer:** Compress static JPEG and PNG assets inside your active theme, child theme, or custom `wp-content` directories via the Studio UI or `wp eosite-lio optimize-folders` (and serve them via `<picture>` and CSS `image-set()`), protected by strict `realpath()` directory containment checks.
+* **1-Click Safe `uploads/.htaccess` + Nginx / Caddy v2 / Cloudflare Rules:** Enable or remove zero-PHP Apache/LiteSpeed rewrite rules (including `AddType image/avif .avif`, `AddType image/webp .webp`, and `Header append Vary Accept`) inside `wp-content/uploads/.htaccess` via WordPress's native `insert_with_markers()` API, or copy verified Nginx, Caddy v2, and Cloudflare `Vary: Accept` configurations.
+* **WordPress Site Health & 6.9+ Abilities API Ready:** Registers diagnostic checks under **Tools -> Site Health**, a compact WP-Admin Dashboard widget, and 4 permission-checked WordPress Abilities (`eosite-lio/status`, `eosite-lio/optimize-attachment`, `eosite-lio/cleanup-orphans`, `eosite-lio/audit-cwv`) under the `eosite-image-optimization` category.
 
-### Key Capabilities
+### Additional Core Capabilities
 
-* **Unlimited Local AVIF & WebP Conversion:** Automatically generates `.avif` and `.webp` sibling files on upload across full-size images and every intermediate thumbnail (`medium`, `large`, `woocommerce_thumbnail`, custom theme crops). Strips bloated EXIF/ICC camera metadata and discards any converted variant that turns out larger than the original file.
-* **Before / After Compression Inspector (New in 2.5.0):** Inspect exact Original vs. WebP vs. AVIF byte sizes and net percentage savings for any Media Library attachment directly inside the Studio via `POST /eosite-lio/v1/preview-compare`.
-* **Interactive Bulk Studio + Background WP-Cron Queue:** Optimize existing Media Libraries smoothly via real-time REST streaming inside **Media -> ImageForge**, or toggle the hands-free **Background WP-Cron Queue** to convert 5 unoptimized attachments every 5 minutes without stalling PHP workers.
-* **Non-Destructive Originals & 1-Click Revert:** Original JPEG and PNG uploads are never overwritten or altered. Restore individual attachments from the Media Library row actions, or safely delete all generated `.avif`/`.webp` variants across full images and thumbnails in one click.
-* **Native `<picture>` Delivery & LCP Priority Boost:** Wraps local `<img>` tags in standards-compliant `<picture>` elements with `<source type="image/avif">` and `<source type="image/webp">` fallbacks, strips `loading="lazy"` and adds `fetchpriority="high"` to the first content hero image, and honors custom exclusion classes (`no-imageforge`, `skip-avif`).
-* **Zero-PHP Apache / LiteSpeed & Nginx Rewrite Rules:** Prefer transparent server-level content negotiation? Copy verified `.htaccess` and Nginx `Accept`-header rewrite blocks with `Vary: Accept` directly from the Studio.
-* **Media Library Savings Column & WP-CLI Automation:** View exact `AVIF + WebP (-XX KB)` badges per attachment inside **Media -> Library** and integrate bulk encoding into deployment pipelines using WP-CLI.
+* **Unlimited Local AVIF & WebP Conversion:** Atomic temp-file encoding checks output byte size immediately after conversion and automatically discards any variant equal to or larger than the source file.
+* **Native Media Library Bulk Actions + Cursor-Based Bulk Studio:** Select attachments in **Media -> Library** and choose **Optimize AVIF/WebP (EOSITE)** or **Restore Originals (EOSITE)**, run cursor-based REST streaming (**Unoptimized** or **Force re-encode all**), pause/resume, or enable hands-free 5-attachment WP-Cron batches every 5 minutes.
+* **Non-Destructive Originals, Disk Recount & 1-Click Revert:** Original JPEG and PNG files are never overwritten or deleted. Restore individual attachments from row actions, recalculate stats directly from disk (`Recalculate Stats from Disk` / `wp eosite-lio recount`), or remove all generated `.avif`/`.webp` variants cleanly from the Diagnostics tab.
+* **Progressive CSS `image-set()` Backgrounds:** Safely upgrades inline `style="background-image: url(...)"` rules using quote-safe progressive CSS `image-set()` while leaving `<script>`, `<style>`, `<code>`, `<pre>`, and `<textarea>` blocks untouched.
 
 ### WP-CLI & REST API Reference
 
-Inspect server codec capabilities or run headless bulk optimization from SSH or CI/CD:
+Inspect codec support, bulk optimize, recalculate disk stats, audit Core Web Vitals, or clean up variants from SSH or CI/CD:
 
 `wp eosite-lio status`
-`wp eosite-lio optimize`
+`wp eosite-lio optimize [--force] [--batch=100]`
+`wp eosite-lio optimize-folders [--force]`
+`wp eosite-lio audit`
+`wp eosite-lio recount`
 `wp eosite-lio cleanup-orphans`
+`wp eosite-lio revert`
 
-Authenticated administrators (`manage_options`) can also query `POST /wp-json/eosite-lio/v1/preview-compare`, `POST /wp-json/eosite-lio/v1/bulk-step`, `POST /wp-json/eosite-lio/v1/convert-single`, `POST /wp-json/eosite-lio/v1/toggle-cron`, `POST /wp-json/eosite-lio/v1/revert-all`, `POST /wp-json/eosite-lio/v1/cleanup-orphans`, and `GET/POST /wp-json/eosite-lio/v1/blueprint`.
+Authenticated administrators (`manage_options`) can also use `/wp-json/eosite-lio/v1/` endpoints: `/bulk-step`, `/bulk-pause`, `/convert-single`, `/preview-compare`, `/optimize-folders`, `/audit-cwv`, `/htaccess-toggle`, `/recount-stats`, `/toggle-cron`, `/cleanup-orphans`, `/revert-all`, and `/blueprint`.
 
 ### Privacy & External Services
 
-This plugin executes **100% locally** on your web server. It makes **zero outbound HTTP requests** and transmits **zero images, URLs, or telemetry** to any third-party cloud optimization service.
+This plugin executes **100% locally** on your web server. It makes **zero outbound requests to external third-party APIs** and transmits **zero images, URLs, or telemetry** outside your WordPress installation. (The front-page Core Web Vitals auditor fetches your own site's `home_url('/')` locally on demand when triggered by an administrator.)
 
 == Installation ==
 
 1. Upload the `eosite-local-image-optimizer` folder to `/wp-content/plugins/` or install the ZIP via **Plugins -> Add New -> Upload Plugin**.
-2. Activate the plugin and navigate to **Media -> ImageForge**.
-3. Confirm your server's `AVIF` and `WebP` codec indicators are active under **Server Codecs**.
-4. Pick a preset (**Ultra Slim 72/58**, **Balanced 82/68**, or **Studio Crisp 90/78**) or tune your quality sliders under **Compression & Delivery**, then save.
-5. Click **Run Bulk Library Optimization** (or enable **Background WP-Cron Queue**) and test any attachment in the **Before / After Compression Inspector**.
+2. Activate the plugin and open **Media -> Local Optimizer**.
+3. Check the **Optimization Readiness Checklist** and **Server Codecs** card to confirm local `AVIF` and/or `WebP` support via Imagick or PHP GD.
+4. Open the **Compression & Delivery** tab to pick a preset (**Ultra Slim 72/58**, **Balanced 82/68**, or **Studio Crisp 90/78**), adjust quality sliders, configure **Content-Aware Graphic PNG Boost**, **Preserve ICC Color Profiles**, **Full-Site FSE Blocks & WooCommerce**, and **Auto CLS Dimensions**, then click **Save Compression Settings**.
+5. Return to **Bulk Queue & Folders** and click **Run Bulk Optimization** (or enable the **Background WP-Cron queue**), and optionally click **Optimize Theme & Folders**. You can also select specific images in **Media -> Library** and use the **Optimize AVIF/WebP (EOSITE)** bulk action.
+6. Open **Visual Inspector & CWV Audit** to inspect any attachment with the interactive split-slider and run **Run Front-Page Image Audit** to verify your LCP and CLS score.
 
 == Frequently Asked Questions ==
 
 = Does this plugin require a paid API key or monthly image quota? =
-No. All AVIF and WebP conversions execute locally using your hosting server's PHP `Imagick` or `GD` extension. You can optimize unlimited full-size images and thumbnails completely free.
+No. All AVIF and WebP conversions execute locally using your hosting server's PHP `Imagick` or `GD` extension. Both WebP and AVIF, bulk processing, background queuing, and theme folder optimization are completely free.
 
-= Does ImageForge delete or overwrite my original JPEG and PNG files? =
-Never. Original uploads stay untouched as fallback files. When you delete an attachment in WordPress—or click **Restore Original**—ImageForge automatically cleans up all generated `.avif` and `.webp` sibling files across the full image and every thumbnail size.
+= Does EOSITE Local Image Optimizer overwrite my original JPEG and PNG files? =
+Never. Original uploads remain untouched as fallback files. Deleting an attachment—or clicking **Restore Original**—automatically deletes all generated `.avif` and `.webp` sibling files across the full image, `-scaled` original, and every thumbnail size.
 
 = What happens if a converted WebP or AVIF file is larger than the original? =
-ImageForge compares the encoded file size against the original immediately after conversion and automatically removes any `.avif` or `.webp` sibling that is equal to or larger than the source file.
+The engine encodes to a temporary file, compares byte sizes immediately, and deletes the temporary output if it is equal to or larger than the source file.
 
-= Can I compare Original vs. WebP vs. AVIF byte savings for a specific image? =
-Yes. In **Media -> ImageForge -> Bulk Studio & Live Stream**, enter any attachment ID (or leave blank for your latest upload) in the **Before / After Compression Inspector** and click **Compare Formats** to see exact KB sizes and percentage reduction.
+= Will wrapping images in `<picture>` break the WordPress Core Image Lightbox? =
+No. When **Full-Site FSE Blocks & WooCommerce** inspects `core/image` blocks, it automatically detects WordPress Interactivity API Lightbox attributes (`data-wp-interactive="core/image"` / `wp-lightbox-container`) and leaves the lightbox `<img>` DOM intact while still applying `decoding="async"`, CLS `width`/`height`, and LCP `fetchpriority="high"`.
 
-= Can I serve AVIF and WebP without wrapping images in `<picture>` HTML tags? =
-Yes. Disable **Native `<picture>` Content Delivery** under **Compression & Delivery**, then copy the ready-to-paste Apache `.htaccess` or Nginx configuration under **Server Rewrite Rules** to serve `.avif` and `.webp` transparently using HTTP `Accept` headers with `Vary: Accept`.
-
-= How does ImageForge improve Largest Contentful Paint (LCP)? =
-When **LCP Hero `fetchpriority="high"`** is active, ImageForge removes `loading="lazy"` and adds `fetchpriority="high"` on the first content image while serving compact AVIF/WebP payloads so browsers prioritize hero discovery immediately.
-
-= Does it work with CDNs and page caching plugins? =
-Yes. `<picture>` markup works out of the box with every CDN and page cache without needing cache-key variations. If you use Apache/Nginx `Accept` header rewrites instead, ensure your CDN respects `Vary: Accept`.
+= How can I serve AVIF and WebP without modifying HTML `<picture>` tags? =
+Disable **Native `<picture>` Delivery** under **Compression & Delivery**, then open **Zero-PHP Server Rules** and click **Enable Uploads .htaccess Rules** (Apache/LiteSpeed) or copy the provided Nginx or Caddy v2 configuration.
 
 = What if my hosting server supports WebP but not AVIF yet? =
-ImageForge automatically detects your server's active `Imagick` and `GD` codecs. If AVIF encoding is unavailable on your PHP build, ImageForge seamlessly builds WebP variants and omits empty AVIF sources without throwing errors.
+The plugin probes your PHP `Imagick` and `GD` extensions automatically. If AVIF is unavailable, it generates WebP variants cleanly and omits AVIF `<source>` elements without errors.
 
 == Screenshots ==
 
-1. EOSITE ImageForge Studio dashboard with readiness checklist, coverage ring gauge, bandwidth reclaimed KPIs, and live bulk optimization stream.
-2. Compression & Delivery tab with quality presets, interactive WebP/AVIF sliders, live estimated byte-savings preview, and LCP priority controls.
-3. Server Rewrite Rules tab with copy-ready Apache `.htaccess` and Nginx `Vary: Accept` configurations.
-4. Maintenance & Diagnostics tab showing server codec detection, WP-CLI commands, and 1-click variant cleanup.
+1. EOSITE Local Image Optimizer dashboard with readiness checklist, library coverage ring, reclaimed bandwidth KPIs, and bulk queue stream.
+2. Visual Before / After Split-Slider Inspector and Core Web Vitals (LCP & CLS) Image Auditor.
+3. Compression & Delivery settings with quality presets, content-aware PNG boost, ICC color profile protection, and FSE block controls.
+4. Zero-PHP Server Rules tab with 1-click uploads `.htaccess` toggle plus Nginx, Caddy v2, and Cloudflare guidance.
+5. Diagnostics, WP-CLI matrix, orphan cleanup, disk stats recount, and JSON blueprint export/import.
 
 == Changelog ==
 
+= 3.1.0 =
+* Renamed plugin cleanly to **EOSITE Local Image Optimizer** (`eosite-local-image-optimizer`).
+* Added **Visual Before / After Split-Slider Inspector** with quick attachment picker, accessible keyboard/pointer scrubber, format toggle, 1-click re-encode, and byte comparison bars.
+* Added **Core Web Vitals (LCP & CLS) Image Auditor** (`POST /eosite-lio/v1/audit-cwv` & `wp eosite-lio audit`) plus automatic missing `width`/`height` & `decoding="async"` injection and smart logo/avatar exclusion from LCP hints.
+* Added **Full-Site FSE Block, WooCommerce & Elementor Delivery** (`render_block`, `post_thumbnail_html`, `wp_get_attachment_image`, `woocommerce_single_product_image_thumbnail_html`, `elementor/widget/render_content`) with **WordPress Interactivity API Lightbox** protection.
+* Added **Native Media Library Bulk Actions** (`Optimize AVIF/WebP (EOSITE)` & `Restore Originals (EOSITE)`) and automatic variant generation after Media Editor crops/rotations (`wp_update_attachment_metadata`).
+* Added **Content-Aware Graphic PNG Boost**, **ICC Color Profile Preservation** while stripping EXIF/GPS metadata, **PHP GD EXIF Orientation** auto-rotation, and **Animated PNG (`acTL`) Skip Protection**.
+* Added **Theme & Custom `wp-content` Folder Optimizer** (`POST /eosite-lio/v1/optimize-folders` & `wp eosite-lio optimize-folders`) with dynamic URL-to-disk mapping.
+* Added **1-Click Safe `uploads/.htaccess` Marker Toggle** (`insert_with_markers()`, including `AddType` MIME types and `Vary: Accept`), **Caddy v2** & **Cloudflare** rules, and quote-safe progressive CSS `image-set()` background rewriting.
+* Added **WordPress Site Health** checks/debug info, **WP-Admin Dashboard Widget**, **WordPress 6.9+ Abilities API** category & abilities registration, cursor-based **Force Re-Encode** bulk mode, and disk-verified stats recalculation (`POST /eosite-lio/v1/recount-stats` & `wp eosite-lio recount`).
+
 = 3.0.0 =
-* Added **Media Library Attachment Modal Savings Card** (`attachment_fields_to_edit`) displaying live Original vs. WebP vs. AVIF KB and net `%` savings directly inside the WordPress Media Grid modal.
-* Added **Pause / Resume Bulk Optimization Controls** (`POST /eosite-lio/v1/bulk-pause`) honored by both the live Studio batch stream and the background WP-Cron worker.
-* Added **Inline CSS `background-image: url(...)` Next-Gen Rewriting** (`rewrite_css_bg`) automatically upgrading inline upload backgrounds to local `.webp`/`.avif` files when present on disk.
+* Added Media Library Attachment Modal savings field, Pause/Resume bulk controls, and inline CSS background-image rewriting.
 
 = 2.6.0 =
-* Added **Responsive `<source srcset>` & `sizes` Rewriting** in `<picture>` delivery so every matching `-WxH` `.avif`/`.webp` thumbnail on disk preserves width/density descriptors (`300w`, `768w`, `2x`) and `sizes` attributes.
-* Added **Pre-Conversion Max-Dimension Downscale** (`max_width` `0` or `800–4096` px) using Imagick Lanczos or GD `imagescale` to cap oversized `.avif`/`.webp` variants without altering original uploads.
-* Added **Orphan Variant Cleanup** (`POST /eosite-lio/v1/cleanup-orphans` & `wp eosite-lio cleanup-orphans`) via `wp_delete_file()` and **Settings Blueprint JSON Export/Import** (`GET/POST /eosite-lio/v1/blueprint`).
+* Added responsive `<source srcset>` & `sizes` rewriting, pre-conversion max-width downscale, orphan variant cleanup, and settings blueprint JSON export/import.
 
 = 2.5.0 =
-* Added **Before / After Compression Inspector** panel in ImageForge Studio powered by the new `POST /eosite-lio/v1/preview-compare` REST endpoint displaying exact Original vs. WebP vs. AVIF KB and net percentage savings.
-* Expanded plugin documentation, WP-CLI usage examples, and SEO metadata across the Studio and readme.
-* Verified full WordPress 7.1 and PHP 8.3 compatibility with zero Plugin Check errors or warnings.
-
-= 2.4.0 =
-* Re-architected as modular **EOSITE ImageForge** (`eosite-local-image-optimizer`) with unified `eosite_lio_` prefixing, REST API endpoints, and WP-CLI commands (`wp eosite-lio status` / `optimize`).
-* Added background WP-Cron batch optimization queue (`eosite_lio_cron_batch`), 1-click Restore Original per-image and bulk variant cleanup, and Apache/Nginx rewrite rule generator.
-* Fixed settings persistence for `lcp_priority` and cleaned up `.avif`/`.webp` variants across all registered thumbnail sizes on attachment deletion.
-* Upgraded UI to Studio v2 with interactive quality-savings preview sliders, readiness checklist, and accessible ARIA tabs.
-
-= 2.3.1 =
-* Hardened attachment path validation and AJAX capability checks.
-
-= 2.3.0 =
-* Added real-time bulk optimization stream, Media Library savings column, and `<picture>` LCP `fetchpriority="high"` hints.
+* Added Before / After Compression Inspector REST endpoint (`POST /eosite-lio/v1/preview-compare`).
 
 == Upgrade Notice ==
 
-= 3.0.0 =
-Major v3.0 release adding Media Library modal savings cards, Pause/Resume bulk progress controls, and inline CSS background-image WebP/AVIF rewriting.
-
-= 2.6.0 =
-Adds responsive <source srcset> rewriting, pre-conversion max-width downscaling, orphan AVIF/WebP cleanup, and JSON blueprint export/import.
-
-= 2.5.0 =
-Adds the Before / After Compression Inspector (`POST /eosite-lio/v1/preview-compare`) for side-by-side Original vs. WebP vs. AVIF byte savings verification and full WordPress 7.1 compatibility.
+= 3.1.0 =
+Major update adding the Visual Split-Slider Inspector, Core Web Vitals LCP/CLS Auditor, FSE Block & Lightbox-safe delivery, Media Library Bulk Actions, Content-Aware PNG & ICC protection, GD EXIF orientation, Theme Folder Optimizer, 1-click uploads .htaccess toggle, Site Health, and WordPress Abilities API support.
