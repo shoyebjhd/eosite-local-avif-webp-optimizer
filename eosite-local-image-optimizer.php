@@ -3,7 +3,7 @@
  * Plugin Name:       EOSITE Local Image Optimizer
  * Plugin URI:        https://eosite.com/open-source/
  * Description:       Unlimited local AVIF and WebP image optimization via Imagick or PHP GD with content-aware PNG/photo encoding, ICC color profile preservation, full-site block & WooCommerce delivery, visual split-slider inspector, Core Web Vitals LCP/CLS auditor, and WordPress Abilities API integration.
- * Version:           3.1.0
+ * Version:           3.1.1
  * Requires at least: 6.2
  * Requires PHP:      7.4
  * Author:            Abdullah Al Shoyeb
@@ -18,7 +18,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'EOSITE_LIO_VERSION', '3.1.0' );
+define( 'EOSITE_LIO_VERSION', '3.1.1' );
 define( 'EOSITE_LIO_PATH', plugin_dir_path( __FILE__ ) );
 define( 'EOSITE_LIO_URL', plugin_dir_url( __FILE__ ) );
 define( 'EOSITE_LIO_BASENAME', plugin_basename( __FILE__ ) );

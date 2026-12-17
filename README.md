@@ -4,11 +4,11 @@
 ![WordPress 6.2–7.2](https://img.shields.io/badge/WordPress-6.2%E2%80%937.2-21759b?style=flat-square)
 ![PHP 7.4–8.3](https://img.shields.io/badge/PHP-7.4%E2%80%938.3-777bb4?style=flat-square)
 ![License GPLv2+](https://img.shields.io/badge/License-GPLv2%2B-0d7a5f?style=flat-square)
-![Release v3.1.0](https://img.shields.io/badge/Release-v3.1.0-11161d?style=flat-square)
+![Release v3.1.1](https://img.shields.io/badge/Release-v3.1.1-11161d?style=flat-square)
 
 **100% local WordPress AVIF and WebP optimizer** powered by native PHP **Imagick** or **GD** codecs—with **zero monthly image credits, zero MB caps, zero API keys, and zero external cloud roundtrips**.
 
-- **Direct WordPress Install ZIP (v3.1.0):** [`eosite-local-image-optimizer.zip`](https://github.com/shoyebjhd/eosite-local-avif-webp-optimizer/releases/latest/download/eosite-local-image-optimizer.zip)
+- **Direct WordPress Install ZIP (v3.1.1):** [`eosite-local-image-optimizer.zip`](https://github.com/shoyebjhd/eosite-local-avif-webp-optimizer/releases/latest/download/eosite-local-image-optimizer.zip)
 - **Try Live in Browser (WordPress Playground):** [Launch Interactive Demo](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/shoyebjhd/eosite-local-avif-webp-optimizer/main/.wordpress-org/blueprints/blueprint.json)
 - **EOSITE Open-Source Hub:** [eosite.com/open-source/#eosite-local-image-optimizer](https://eosite.com/open-source/#eosite-local-image-optimizer)
 - **Plugin Slug / Text Domain:** `eosite-local-image-optimizer`
@@ -26,7 +26,7 @@
 | **Built-In CWV (LCP & CLS) Image Auditor** | Built-In | — | — | — | — |
 | **FSE Blocks + Core Lightbox Safety Guard** | Built-In | — | — | Core-Only | Partial |
 | **Content-Aware Graphic PNG + ICC Guard** | Built-In | — | — | — | Cloud-Only |
-| **Theme & Custom `wp-content` Folders** | Free | Free | Pro-Only | — | Pro / Extra |
+| **Theme & Custom Folders (`uploads/eosite-lio-cache/`)** | Free | Free | Pro-Only | — | Pro / Extra |
 | **1-Click `uploads/.htaccess` + Nginx + Caddy** | Built-In | Manual | `.htaccess` | — | — |
 | **WordPress 6.9+ Abilities API & Site Health** | Built-In | — | — | — | — |
 
@@ -35,7 +35,7 @@
 ## Screenshots
 
 ### 1. Bulk Studio, Readiness Checklist & Theme Folder Optimizer
-Live library coverage gauge, bandwidth reclaimed KPIs, cursor-based bulk streaming (`Unoptimized` or `Force re-encode`), WP-Cron background queue, and static theme/folder asset optimization.
+Live library coverage gauge, bandwidth reclaimed KPIs, cursor-based bulk streaming (`Unoptimized` or `Force re-encode`), WP-Cron background queue, and static theme/folder asset optimization (variants safely stored inside `wp_upload_dir()` at `uploads/eosite-lio-cache/`).
 
 ![Bulk Queue and Theme Folder Optimizer](.wordpress-org/screenshot-1.png)
 

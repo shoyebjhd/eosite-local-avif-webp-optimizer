@@ -431,7 +431,7 @@ class Eosite_Lio_Rest {
 	}
 
 	/**
-	 * Optimize active theme and approved wp-content directories.
+	 * Optimize active theme and approved uploads subfolders (theme variants stored in uploads/eosite-lio-cache/).
 	 *
 	 * @param WP_REST_Request $req Request object.
 	 * @return WP_REST_Response

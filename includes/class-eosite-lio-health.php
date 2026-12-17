@@ -285,9 +285,10 @@ class Eosite_Lio_Health {
 				$has_ng_source = $in_picture && ( false !== stripos( $block, 'image/avif' ) || false !== stripos( $block, 'image/webp' ) );
 				$is_ng_ext     = (bool) preg_match( '/\.(?:avif|webp)$/i', $src );
 				$disk_ng       = false;
-				$abs           = Eosite_Lio_Engine::resolve_local_url_to_path( $src );
-				if ( '' !== $abs ) {
-					$disk_ng = file_exists( $abs . '.avif' ) || file_exists( $abs . '.webp' );
+				$info          = Eosite_Lio_Engine::resolve_local_url_info( $src );
+				$v_path        = isset( $info['variant_base_path'] ) ? (string) $info['variant_base_path'] : '';
+				if ( '' !== $v_path ) {
+					$disk_ng = file_exists( $v_path . '.avif' ) || file_exists( $v_path . '.webp' );
 				}
 				$is_nextgen = $has_ng_source || $is_ng_ext || $disk_ng;
 				if ( $is_nextgen ) {

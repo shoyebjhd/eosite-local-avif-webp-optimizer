@@ -2,7 +2,7 @@
 # This file is distributed under the GPLv2 or later.
 msgid ""
 msgstr ""
-"Project-Id-Version: EOSITE Local Image Optimizer 3.1.0\n"
+"Project-Id-Version: EOSITE Local Image Optimizer 3.1.1\n"
 "Report-Msgid-Bugs-To: https://eosite.com/open-source/\n"
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
@@ -78,7 +78,7 @@ msgid "Auditing front-page HTML for Core Web Vitals…"
 msgstr ""
 
 #: includes/class-eosite-lio-admin.php
-msgid "Optimizing theme and custom wp-content image folders…"
+msgid "Optimizing active theme and custom upload image folders…"
 msgstr ""
 
 #: includes/class-eosite-lio-admin.php

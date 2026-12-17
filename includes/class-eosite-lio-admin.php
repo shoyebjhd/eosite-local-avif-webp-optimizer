@@ -315,7 +315,7 @@ class Eosite_Lio_Admin {
 					'cleaning'        => __( 'Scanning uploads for orphaned AVIF/WebP files…', 'eosite-local-image-optimizer' ),
 					'recounting'      => __( 'Recalculating exact disk-verified statistics…', 'eosite-local-image-optimizer' ),
 					'auditing'        => __( 'Auditing front-page HTML for Core Web Vitals…', 'eosite-local-image-optimizer' ),
-					'foldersRun'      => __( 'Optimizing theme and custom wp-content image folders…', 'eosite-local-image-optimizer' ),
+					'foldersRun'      => __( 'Optimizing active theme and custom upload image folders…', 'eosite-local-image-optimizer' ),
 					'comparing'       => __( 'Inspecting attachment variants…', 'eosite-local-image-optimizer' ),
 					'blueprintErr'    => __( 'Invalid JSON blueprint payload.', 'eosite-local-image-optimizer' ),
 					'blueprintSaved'  => __( 'Blueprint exported.', 'eosite-local-image-optimizer' ),
@@ -675,7 +675,7 @@ class Eosite_Lio_Admin {
 					<div class="eosite-lio-panel-head">
 						<div>
 							<h2><?php esc_html_e( 'Theme & Custom Folder Optimizer', 'eosite-local-image-optimizer' ); ?></h2>
-							<span class="eosite-lio-muted"><?php echo esc_html( sprintf( /* translators: %s: configured folders */ __( 'Optimizes static theme and custom wp-content assets (%s) outside the Media Library.', 'eosite-local-image-optimizer' ), (string) ( $cfg['custom_folders'] ?? 'themes' ) ) ); ?></span>
+							<span class="eosite-lio-muted"><?php echo esc_html( sprintf( /* translators: %s: configured folders */ __( 'Optimizes static theme and custom upload assets (%s); theme variants are stored safely inside uploads/eosite-lio-cache/.', 'eosite-local-image-optimizer' ), (string) ( $cfg['custom_folders'] ?? 'themes' ) ) ); ?></span>
 						</div>
 						<div class="eosite-lio-inline-controls">
 							<label class="eosite-lio-inline-toggle">
@@ -829,9 +829,9 @@ class Eosite_Lio_Admin {
 							</div>
 							<div class="eosite-lio-toggle-card">
 								<div>
-									<strong><label for="eosite-lio-folders"><?php esc_html_e( 'Custom wp-content Folders', 'eosite-local-image-optimizer' ); ?></label></strong>
-									<input type="text" id="eosite-lio-folders" name="custom_folders" class="regular-text" autocomplete="off" value="<?php echo esc_attr( (string) ( $cfg['custom_folders'] ?? 'themes' ) ); ?>" placeholder="themes, mu-plugins/assets…">
-									<span><?php esc_html_e( 'Comma-separated paths inside wp-content (e.g. themes).', 'eosite-local-image-optimizer' ); ?></span>
+									<strong><label for="eosite-lio-folders"><?php esc_html_e( 'Theme & Custom Asset Folders', 'eosite-local-image-optimizer' ); ?></label></strong>
+									<input type="text" id="eosite-lio-folders" name="custom_folders" class="regular-text" autocomplete="off" value="<?php echo esc_attr( (string) ( $cfg['custom_folders'] ?? 'themes' ) ); ?>" placeholder="themes, custom-assets…">
+									<span><?php esc_html_e( 'Use "themes" (active theme), "themes/slug/subpath", or uploads subfolders. Theme variants are stored in uploads/eosite-lio-cache/.', 'eosite-local-image-optimizer' ); ?></span>
 								</div>
 							</div>
 							<div class="eosite-lio-toggle-card">
@@ -852,7 +852,7 @@ class Eosite_Lio_Admin {
 					<div class="eosite-lio-panel-head">
 						<div>
 							<h2><?php esc_html_e( '1-Click Zero-PHP Apache / LiteSpeed Uploads Rewrite', 'eosite-local-image-optimizer' ); ?></h2>
-							<span class="eosite-lio-muted"><?php esc_html_e( 'Safely inserts or removes rewrite markers in wp-content/uploads/.htaccess using WordPress insert_with_markers().', 'eosite-local-image-optimizer' ); ?></span>
+							<span class="eosite-lio-muted"><?php esc_html_e( 'Safely inserts or removes rewrite markers in your uploads .htaccess file using WordPress insert_with_markers().', 'eosite-local-image-optimizer' ); ?></span>
 						</div>
 						<div class="eosite-lio-inline-controls">
 							<span class="eosite-lio-codec <?php echo ! empty( $htaccess['enabled'] ) ? 'is-on' : 'is-off'; ?>" id="eosite-lio-htaccess-badge">

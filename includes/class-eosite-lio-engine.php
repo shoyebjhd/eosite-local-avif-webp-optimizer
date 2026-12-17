@@ -68,11 +68,12 @@ class Eosite_Lio_Engine {
 	/**
 	 * Initialize and return the WordPress Filesystem instance when available.
 	 *
+	 * @param string $context Optional filesystem path context (defaults to uploads basedir).
 	 * @return WP_Filesystem_Base|null
 	 */
-	private static function get_filesystem() {
+	private static function get_filesystem( $context = '' ) {
 		global $wp_filesystem;
-		if ( is_object( $wp_filesystem ) ) {
+		if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'move' ) ) {
 			return $wp_filesystem;
 		}
 		if ( ! function_exists( 'WP_Filesystem' ) && defined( 'ABSPATH' ) ) {
@@ -81,13 +82,170 @@ class Eosite_Lio_Engine {
 				require_once $file_api;
 			}
 		}
+		if ( '' === $context ) {
+			$uploads = wp_upload_dir();
+			$context = isset( $uploads['basedir'] ) ? (string) $uploads['basedir'] : '';
+		}
 		if ( function_exists( 'WP_Filesystem' ) ) {
-			WP_Filesystem();
-			if ( is_object( $wp_filesystem ) ) {
+			WP_Filesystem( false, '' !== $context ? $context : false, true );
+			if ( is_object( $wp_filesystem ) && method_exists( $wp_filesystem, 'move' ) ) {
 				return $wp_filesystem;
 			}
 		}
 		return null;
+	}
+
+	/**
+	 * Return the dedicated uploads cache subfolder path and URL for non-library theme variants.
+	 *
+	 * @return array<string, string>
+	 */
+	public static function get_cache_dir_info() {
+		$uploads = wp_upload_dir();
+		if ( ! empty( $uploads['error'] ) || empty( $uploads['basedir'] ) || empty( $uploads['baseurl'] ) ) {
+			return array(
+				'basedir' => '',
+				'baseurl' => '',
+			);
+		}
+		return array(
+			'basedir' => trailingslashit( (string) $uploads['basedir'] ) . 'eosite-lio-cache',
+			'baseurl' => trailingslashit( (string) $uploads['baseurl'] ) . 'eosite-lio-cache',
+		);
+	}
+
+	/**
+	 * Verify that a target file path resolves strictly inside wp_upload_dir()['basedir'].
+	 *
+	 * @param string $abs_path Candidate filesystem path.
+	 * @return bool
+	 */
+	public static function is_path_inside_uploads( $abs_path ) {
+		$uploads      = wp_upload_dir();
+		$uploads_real = ! empty( $uploads['basedir'] ) ? realpath( (string) $uploads['basedir'] ) : false;
+		if ( false === $uploads_real || ! is_dir( $uploads_real ) ) {
+			return false;
+		}
+		$uploads_prefix = trailingslashit( str_replace( '\\', '/', $uploads_real ) );
+		$norm           = str_replace( '\\', '/', trim( (string) $abs_path ) );
+		if ( '' === $norm || preg_match( '#(^|/)\.\.(?:/|$)#', $norm ) ) {
+			return false;
+		}
+		if ( file_exists( $abs_path ) ) {
+			$target_real = realpath( $abs_path );
+			if ( false === $target_real ) {
+				return false;
+			}
+			$target_norm = str_replace( '\\', '/', $target_real );
+			return 0 === strpos( trailingslashit( $target_norm ), $uploads_prefix ) && $target_norm !== rtrim( $uploads_prefix, '/' );
+		}
+		$cursor = dirname( $abs_path );
+		while ( '' !== $cursor && $cursor !== dirname( $cursor ) && ! is_dir( $cursor ) ) {
+			$cursor = dirname( $cursor );
+		}
+		$dir_real = is_dir( $cursor ) ? realpath( $cursor ) : false;
+		if ( false === $dir_real ) {
+			return false;
+		}
+		$dir_norm = trailingslashit( str_replace( '\\', '/', $dir_real ) );
+		return 0 === strpos( $dir_norm, $uploads_prefix );
+	}
+
+	/**
+	 * Collect official WordPress theme directories and URLs mapped to uploads/eosite-lio-cache buckets.
+	 *
+	 * @return array<int, array<string, string>>
+	 */
+	private static function get_theme_source_roots() {
+		$roots = array();
+
+		$add_root = static function ( $dir, $url, $bucket ) use ( &$roots ) {
+			$real = realpath( (string) $dir );
+			if ( false === $real || ! is_dir( $real ) || '' === trim( (string) $url ) ) {
+				return;
+			}
+			$real_norm   = str_replace( '\\', '/', $real );
+			$real_prefix = trailingslashit( $real_norm );
+			foreach ( $roots as $existing ) {
+				if ( 0 === strpos( $real_prefix, trailingslashit( $existing['dir'] ) ) ) {
+					return;
+				}
+			}
+			$roots[] = array(
+				'dir'    => $real_norm,
+				'url'    => trailingslashit( (string) $url ),
+				'bucket' => $bucket,
+			);
+		};
+
+		if ( function_exists( 'get_theme_root' ) && function_exists( 'get_theme_root_uri' ) ) {
+			$add_root( get_theme_root(), get_theme_root_uri(), 'themes' );
+		}
+
+		$sanitize_slug = static function ( $raw_dir ) {
+			$base = basename( (string) $raw_dir );
+			$slug = function_exists( 'sanitize_file_name' ) ? sanitize_file_name( $base ) : $base;
+			$slug = (string) preg_replace( '/[^a-zA-Z0-9._-]/', '', $slug );
+			return '' !== $slug ? $slug : 'theme';
+		};
+
+		if ( function_exists( 'get_stylesheet_directory' ) && function_exists( 'get_stylesheet_directory_uri' ) ) {
+			$style_dir = get_stylesheet_directory();
+			$add_root( $style_dir, get_stylesheet_directory_uri(), 'theme-child/' . $sanitize_slug( $style_dir ) );
+		}
+		if ( function_exists( 'get_template_directory' ) && function_exists( 'get_template_directory_uri' ) ) {
+			$tpl_dir = get_template_directory();
+			$add_root( $tpl_dir, get_template_directory_uri(), 'theme-parent/' . $sanitize_slug( $tpl_dir ) );
+		}
+
+		return $roots;
+	}
+
+	/**
+	 * Map an eligible source image (inside uploads or active themes) to a write-safe variant base path inside uploads.
+	 *
+	 * @param string $abs_path Source image filesystem path.
+	 * @return string Write-safe destination base path (without .avif/.webp extension), or empty string if disallowed.
+	 */
+	public static function get_variant_base_path_for_source( $abs_path ) {
+		$real = realpath( (string) $abs_path );
+		if ( false === $real || ! is_file( $real ) ) {
+			return '';
+		}
+		$real_norm    = str_replace( '\\', '/', $real );
+		$uploads      = wp_upload_dir();
+		$uploads_real = ! empty( $uploads['basedir'] ) ? realpath( (string) $uploads['basedir'] ) : false;
+		$cache        = self::get_cache_dir_info();
+
+		if ( '' !== $cache['basedir'] ) {
+			$cache_real = realpath( $cache['basedir'] );
+			if ( false !== $cache_real && 0 === strpos( $real_norm, trailingslashit( str_replace( '\\', '/', $cache_real ) ) ) ) {
+				return '';
+			}
+		}
+
+		if ( false !== $uploads_real ) {
+			$uploads_prefix = trailingslashit( str_replace( '\\', '/', $uploads_real ) );
+			if ( 0 === strpos( $real_norm, $uploads_prefix ) ) {
+				return $real_norm;
+			}
+		}
+
+		if ( '' === $cache['basedir'] ) {
+			return '';
+		}
+
+		foreach ( self::get_theme_source_roots() as $entry ) {
+			$prefix = trailingslashit( $entry['dir'] );
+			if ( 0 === strpos( $real_norm, $prefix ) ) {
+				$rel = ltrim( substr( $real_norm, strlen( $prefix ) ), '/' );
+				if ( '' !== $rel && ! preg_match( '#(^|/)\.\.(?:/|$)#', $rel ) ) {
+					return trailingslashit( $cache['basedir'] ) . $entry['bucket'] . '/' . $rel;
+				}
+			}
+		}
+
+		return '';
 	}
 
 	/**
@@ -296,33 +454,32 @@ class Eosite_Lio_Engine {
 	}
 
 	/**
-	 * Move temporary encoded file to final destination using WP_Filesystem when available.
+	 * Move temporary encoded file to final destination inside uploads using WP_Filesystem::move().
 	 *
-	 * @param string $tmp  Temporary path.
-	 * @param string $dest Destination path.
+	 * @param string $tmp  Temporary path inside uploads.
+	 * @param string $dest Destination path inside uploads.
 	 * @return bool
 	 */
 	private static function move_temp_to_dest( $tmp, $dest ) {
-		$fs = self::get_filesystem();
-		if ( $fs && method_exists( $fs, 'move' ) ) {
-			if ( $fs->move( $tmp, $dest, true ) ) {
-				return true;
-			}
+		if ( ! self::is_path_inside_uploads( $tmp ) || ! self::is_path_inside_uploads( $dest ) ) {
+			return false;
 		}
-		if ( rename( $tmp, $dest ) ) {
-			return true;
+		$fs = self::get_filesystem( dirname( $dest ) );
+		if ( $fs && method_exists( $fs, 'move' ) ) {
+			return (bool) $fs->move( $tmp, $dest, true );
 		}
 		return false;
 	}
 
 	/**
-	 * Convert a single local JPEG or PNG file to .avif and/or .webp siblings atomically.
+	 * Convert a single local JPEG or PNG file to .avif and/or .webp atomically inside wp_upload_dir().
 	 *
-	 * @param string $abs_path Source image path.
-	 * @param bool   $force    Re-encode even if sibling files already exist.
+	 * @param string $abs_path       Source image path.
+	 * @param bool   $force          Re-encode even if variant files already exist.
+	 * @param string $dest_base_path Optional pre-validated variant base path inside uploads.
 	 * @return array<string, mixed>
 	 */
-	public static function convert_file( $abs_path, $force = false ) {
+	public static function convert_file( $abs_path, $force = false, $dest_base_path = '' ) {
 		if ( ! file_exists( $abs_path ) || ! is_readable( $abs_path ) ) {
 			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => 0 );
 		}
@@ -336,6 +493,18 @@ class Eosite_Lio_Engine {
 			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => $orig_sz );
 		}
 		if ( self::is_animated_image( $abs_path, $mime ) ) {
+			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => $orig_sz );
+		}
+
+		$target_base = '' !== (string) $dest_base_path ? (string) $dest_base_path : self::get_variant_base_path_for_source( $abs_path );
+		if ( '' === $target_base || ! self::is_path_inside_uploads( $target_base ) ) {
+			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => $orig_sz );
+		}
+		$dest_dir = dirname( $target_base );
+		if ( ! is_dir( $dest_dir ) ) {
+			wp_mkdir_p( $dest_dir );
+		}
+		if ( ! is_dir( $dest_dir ) || ! wp_is_writable( $dest_dir ) ) {
 			return array( 'converted' => 0, 'saved_bytes' => 0, 'formats' => array(), 'orig_bytes' => $orig_sz );
 		}
 
@@ -372,7 +541,7 @@ class Eosite_Lio_Engine {
 		}
 
 		foreach ( $targets as $fmt => $meta ) {
-			$dest = $abs_path . $meta['ext'];
+			$dest = $target_base . $meta['ext'];
 			if ( ! $force && file_exists( $dest ) ) {
 				$formats[] = strtoupper( $fmt );
 				continue;
@@ -845,6 +1014,7 @@ class Eosite_Lio_Engine {
 		}
 		$remaining = max( 0, (int) $query->found_posts - $reverted_posts );
 		if ( 0 === $remaining ) {
+			$reverted_files += self::clear_folder_cache();
 			update_option( EOSITE_LIO_OPT_STATS, array( 'files' => 0, 'saved_bytes' => 0 ), false );
 			delete_option( EOSITE_LIO_OPT_CURSOR );
 		}
@@ -853,6 +1023,54 @@ class Eosite_Lio_Engine {
 			'reverted_files' => $reverted_files,
 			'has_more'       => $remaining > 0,
 		);
+	}
+
+	/**
+	 * Remove all theme and custom-folder variants stored in uploads/eosite-lio-cache/ and reset folder stats.
+	 *
+	 * @return int Number of cached variant files removed.
+	 */
+	public static function clear_folder_cache() {
+		$cache     = self::get_cache_dir_info();
+		$cache_dir = (string) ( $cache['basedir'] ?? '' );
+		$removed   = 0;
+
+		if ( '' !== $cache_dir && is_dir( $cache_dir ) && self::is_path_inside_uploads( $cache_dir . '/probe' ) ) {
+			try {
+				$it = new \RecursiveIteratorIterator(
+					new \RecursiveDirectoryIterator( $cache_dir, \FilesystemIterator::SKIP_DOTS ),
+					\RecursiveIteratorIterator::CHILD_FIRST
+				);
+				foreach ( $it as $item ) {
+					$path = $item->getPathname();
+					if ( $item->isFile() && preg_match( '/\.(?:avif|webp|tmp)$/i', $path ) ) {
+						wp_delete_file( $path );
+						if ( ! file_exists( $path ) ) {
+							++$removed;
+						}
+					}
+				}
+			} catch ( \Exception $e ) {
+				// Ignore partial cleanup errors gracefully.
+			}
+			$fs = self::get_filesystem( dirname( $cache_dir ) );
+			if ( $fs && method_exists( $fs, 'rmdir' ) ) {
+				$fs->rmdir( $cache_dir, true );
+			}
+		}
+
+		update_option(
+			EOSITE_LIO_OPT_FOLDERS,
+			array(
+				'files'       => 0,
+				'saved_bytes' => 0,
+				'scanned'     => 0,
+				'last_run'    => '',
+			),
+			false
+		);
+
+		return $removed;
 	}
 
 	/**
@@ -962,21 +1180,19 @@ class Eosite_Lio_Engine {
 	}
 
 	/**
-	 * Resolve safe directories inside wp-content for theme & custom asset optimization.
-	 * Rejects path traversal attempts and excludes uploads (managed by Media Library).
+	 * Resolve safe source directories (active themes or approved uploads subfolders) for non-library scanning.
+	 * Theme variants are always written inside wp_upload_dir()['basedir']/eosite-lio-cache/ instead of theme folders.
 	 *
 	 * @return array<int, string>
 	 */
 	public static function resolve_custom_folder_paths() {
-		$cfg          = self::get_settings();
-		$content_root = defined( 'WP_CONTENT_DIR' ) ? realpath( WP_CONTENT_DIR ) : false;
-		if ( false === $content_root ) {
-			return array();
-		}
-		$content_prefix = trailingslashit( $content_root );
+		$cfg            = self::get_settings();
 		$uploads        = wp_upload_dir();
 		$uploads_real   = ! empty( $uploads['basedir'] ) ? realpath( (string) $uploads['basedir'] ) : false;
-		$uploads_prefix = false !== $uploads_real ? trailingslashit( $uploads_real ) : '';
+		$uploads_prefix = false !== $uploads_real ? trailingslashit( str_replace( '\\', '/', $uploads_real ) ) : '';
+		$cache_prefix   = '' !== $uploads_prefix ? $uploads_prefix . 'eosite-lio-cache/' : '';
+		$theme_root     = function_exists( 'get_theme_root' ) ? realpath( (string) get_theme_root() ) : false;
+		$theme_prefix   = false !== $theme_root ? trailingslashit( str_replace( '\\', '/', $theme_root ) ) : '';
 
 		$tokens = preg_split( '/[\r\n,]+/', (string) ( $cfg['custom_folders'] ?? 'themes' ) );
 		$dirs   = array();
@@ -987,7 +1203,22 @@ class Eosite_Lio_Engine {
 				if ( '' === $tok || false !== strpos( $tok, '..' ) ) {
 					continue;
 				}
-				if ( 'themes' === strtolower( $tok ) ) {
+				$lower = strtolower( trim( $tok, '/' ) );
+				if (
+					'' === $lower
+					|| 'uploads' === $lower
+					|| 'plugins' === $lower
+					|| 0 === strpos( $lower, 'plugins/' )
+					|| 'mu-plugins' === $lower
+					|| 0 === strpos( $lower, 'mu-plugins/' )
+					|| 'eosite-lio-cache' === $lower
+					|| 0 === strpos( $lower, 'eosite-lio-cache/' )
+					|| 0 === strpos( $lower, 'uploads/eosite-lio-cache' )
+				) {
+					continue;
+				}
+
+				if ( 'themes' === $lower ) {
 					$candidates = array();
 					if ( function_exists( 'get_stylesheet_directory' ) ) {
 						$candidates[] = get_stylesheet_directory();
@@ -995,31 +1226,50 @@ class Eosite_Lio_Engine {
 					if ( function_exists( 'get_template_directory' ) ) {
 						$candidates[] = get_template_directory();
 					}
-					if ( empty( $candidates ) ) {
-						$candidates[] = $content_prefix . 'themes';
-					}
 					foreach ( $candidates as $cand ) {
 						$real = realpath( (string) $cand );
-						if ( false !== $real && is_dir( $real ) && 0 === strpos( trailingslashit( $real ), $content_prefix ) ) {
-							$dirs[] = $real;
+						if ( false !== $real && is_dir( $real ) ) {
+							$dirs[] = str_replace( '\\', '/', $real );
 						}
 					}
 					continue;
 				}
 
-				$rel  = ltrim( $tok, '/' );
-				$real = realpath( $content_prefix . $rel );
+				if ( 0 === strpos( $lower, 'themes/' ) ) {
+					if ( '' === $theme_prefix ) {
+						continue;
+					}
+					$sub  = ltrim( substr( ltrim( $tok, '/' ), strlen( 'themes/' ) ), '/' );
+					$real = '' !== $sub ? realpath( $theme_prefix . $sub ) : false;
+					if ( false !== $real && is_dir( $real ) ) {
+						$real_norm = str_replace( '\\', '/', $real );
+						if ( 0 === strpos( trailingslashit( $real_norm ), $theme_prefix ) ) {
+							$dirs[] = $real_norm;
+						}
+					}
+					continue;
+				}
+
+				if ( '' === $uploads_prefix ) {
+					continue;
+				}
+				$sub = ltrim( $tok, '/' );
+				if ( 0 === strpos( $lower, 'uploads/' ) ) {
+					$sub = ltrim( substr( $sub, strlen( 'uploads/' ) ), '/' );
+				}
+				$real = '' !== $sub ? realpath( $uploads_prefix . $sub ) : false;
 				if ( false === $real || ! is_dir( $real ) ) {
 					continue;
 				}
-				$real_prefix = trailingslashit( $real );
-				if ( 0 !== strpos( $real_prefix, $content_prefix ) ) {
+				$real_norm   = str_replace( '\\', '/', $real );
+				$real_prefix = trailingslashit( $real_norm );
+				if ( 0 !== strpos( $real_prefix, $uploads_prefix ) || $real_norm === rtrim( $uploads_prefix, '/' ) ) {
 					continue;
 				}
-				if ( '' !== $uploads_prefix && ( 0 === strpos( $real_prefix, $uploads_prefix ) || $real === $uploads_real ) ) {
+				if ( '' !== $cache_prefix && ( 0 === strpos( $real_prefix, $cache_prefix ) || $real_norm === rtrim( $cache_prefix, '/' ) ) ) {
 					continue;
 				}
-				$dirs[] = $real;
+				$dirs[] = $real_norm;
 			}
 		}
 
@@ -1027,23 +1277,22 @@ class Eosite_Lio_Engine {
 	}
 
 	/**
-	 * Optimize static JPEG/PNG assets inside active themes and approved wp-content directories.
+	 * Optimize static JPEG/PNG assets inside active themes and approved upload subfolders,
+	 * storing all theme variants inside wp_upload_dir()['basedir']/eosite-lio-cache/.
 	 *
-	 * @param bool $force Re-encode existing siblings when true.
+	 * @param bool $force Re-encode existing variants when true.
 	 * @param int  $limit Max source images processed per run.
 	 * @return array<string, mixed>
 	 */
 	public static function optimize_custom_folders( $force = false, $limit = 150 ) {
-		$dirs         = self::resolve_custom_folder_paths();
-		$content_root = defined( 'WP_CONTENT_DIR' ) ? realpath( WP_CONTENT_DIR ) : false;
-		$root_prefix  = false !== $content_root ? trailingslashit( $content_root ) : '';
-
+		$dirs        = self::resolve_custom_folder_paths();
 		$scanned     = 0;
 		$converted   = 0;
+		$added_files = 0;
 		$saved_bytes = 0;
 
 		foreach ( $dirs as $dir ) {
-			if ( '' === $root_prefix || 0 !== strpos( trailingslashit( $dir ), $root_prefix ) ) {
+			if ( ! is_dir( $dir ) ) {
 				continue;
 			}
 			try {
@@ -1053,7 +1302,7 @@ class Eosite_Lio_Engine {
 						static function ( $current ) {
 							if ( $current->isDir() ) {
 								$name = $current->getFilename();
-								return ! in_array( $name, array( '.git', 'node_modules', 'vendor' ), true );
+								return ! in_array( $name, array( '.git', 'node_modules', 'vendor', 'eosite-lio-cache' ), true );
 							}
 							return true;
 						}
@@ -1070,11 +1319,18 @@ class Eosite_Lio_Engine {
 					if ( ! preg_match( '/\.(?:jpe?g|png)$/i', $path ) ) {
 						continue;
 					}
+					$dest_base = self::get_variant_base_path_for_source( $path );
+					if ( '' === $dest_base ) {
+						continue;
+					}
 					++$scanned;
-					$res = self::convert_file( $path, $force );
+					$before = ( file_exists( $dest_base . '.avif' ) ? 1 : 0 ) + ( file_exists( $dest_base . '.webp' ) ? 1 : 0 );
+					$res    = self::convert_file( $path, $force, $dest_base );
+					$after  = ( file_exists( $dest_base . '.avif' ) ? 1 : 0 ) + ( file_exists( $dest_base . '.webp' ) ? 1 : 0 );
 					if ( ! empty( $res['converted'] ) ) {
 						$converted   += (int) $res['converted'];
 						$saved_bytes += (int) $res['saved_bytes'];
+						$added_files += max( 0, $after - $before );
 					}
 				}
 			} catch ( \Exception $e ) {
@@ -1086,7 +1342,7 @@ class Eosite_Lio_Engine {
 		$prev = is_array( $prev ) ? $prev : array( 'files' => 0, 'saved_bytes' => 0, 'scanned' => 0, 'last_run' => '' );
 
 		$updated = array(
-			'files'       => (int) ( $prev['files'] ?? 0 ) + $converted,
+			'files'       => (int) ( $prev['files'] ?? 0 ) + $added_files,
 			'saved_bytes' => (int) ( $prev['saved_bytes'] ?? 0 ) + $saved_bytes,
 			'scanned'     => $scanned,
 			'last_run'    => gmdate( 'Y-m-d H:i:s' ),
@@ -1101,6 +1357,40 @@ class Eosite_Lio_Engine {
 			'reclaimed_kb' => round( $saved_bytes / 1024, 1 ),
 			'total_files'  => $updated['files'],
 		);
+	}
+
+	/**
+	 * Map a cached theme variant path inside uploads/eosite-lio-cache/ back to its original source file.
+	 *
+	 * @param string $variant_path Variant .avif or .webp path inside eosite-lio-cache.
+	 * @return string Expected original source path, or empty string if unmapped.
+	 */
+	private static function resolve_cache_variant_source_path( $variant_path ) {
+		$cache      = self::get_cache_dir_info();
+		$cache_real = '' !== $cache['basedir'] ? realpath( $cache['basedir'] ) : false;
+		if ( false === $cache_real ) {
+			return '';
+		}
+		$cache_prefix = trailingslashit( str_replace( '\\', '/', $cache_real ) );
+		$norm_path    = str_replace( '\\', '/', (string) $variant_path );
+		if ( 0 !== strpos( $norm_path, $cache_prefix ) ) {
+			return '';
+		}
+		$rel_variant = substr( $norm_path, strlen( $cache_prefix ) );
+		$rel_source  = substr( $rel_variant, 0, -5 );
+		if ( ! preg_match( '/\.(?:jpe?g|png)$/i', $rel_source ) ) {
+			return '';
+		}
+		foreach ( self::get_theme_source_roots() as $entry ) {
+			$bucket_prefix = $entry['bucket'] . '/';
+			if ( 0 === strpos( $rel_source, $bucket_prefix ) ) {
+				$inner_rel = substr( $rel_source, strlen( $bucket_prefix ) );
+				if ( '' !== $inner_rel && ! preg_match( '#(^|/)\.\.(?:/|$)#', $inner_rel ) ) {
+					return trailingslashit( $entry['dir'] ) . $inner_rel;
+				}
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -1123,6 +1413,10 @@ class Eosite_Lio_Engine {
 			);
 		}
 
+		$cache        = self::get_cache_dir_info();
+		$cache_real   = '' !== $cache['basedir'] ? realpath( $cache['basedir'] ) : false;
+		$cache_prefix = false !== $cache_real ? trailingslashit( str_replace( '\\', '/', $cache_real ) ) : '';
+
 		try {
 			$it = new \RecursiveIteratorIterator(
 				new \RecursiveDirectoryIterator( $basedir, \FilesystemIterator::SKIP_DOTS )
@@ -1136,11 +1430,17 @@ class Eosite_Lio_Engine {
 					continue;
 				}
 				++$scanned;
-				$source_candidate = substr( $path, 0, -5 );
-				if ( ! preg_match( '/\.(?:jpe?g|png)$/i', $source_candidate ) ) {
+				$real_path        = realpath( $path );
+				$norm_real        = false !== $real_path ? str_replace( '\\', '/', $real_path ) : '';
+				$in_cache         = '' !== $cache_prefix && '' !== $norm_real && 0 === strpos( $norm_real, $cache_prefix );
+				$source_candidate = $in_cache
+					? self::resolve_cache_variant_source_path( $norm_real )
+					: substr( $path, 0, -5 );
+
+				if ( ! $in_cache && ! preg_match( '/\.(?:jpe?g|png)$/i', $source_candidate ) ) {
 					continue;
 				}
-				if ( ! file_exists( $source_candidate ) ) {
+				if ( '' === $source_candidate || ! file_exists( $source_candidate ) ) {
 					$sz = is_readable( $path ) ? (int) filesize( $path ) : 0;
 					wp_delete_file( $path );
 					if ( ! file_exists( $path ) ) {
@@ -1161,41 +1461,49 @@ class Eosite_Lio_Engine {
 	}
 
 	/**
-	 * Resolve a local upload or wp-content URL (including http/https mismatch, root-relative,
-	 * and percent-encoded filenames) to a verified disk path inside uploads or WP_CONTENT_DIR.
+	 * Resolve a local upload or active-theme image URL (including http/https mismatch, root-relative,
+	 * and percent-encoded filenames) to its verified source path plus uploads-safe variant base path/URL.
 	 *
 	 * @param string $url Source image URL.
-	 * @return string Verified absolute file path, or empty string if external/unsafe.
+	 * @return array<string, string>
 	 */
-	public static function resolve_local_url_to_path( $url ) {
+	public static function resolve_local_url_info( $url ) {
+		$empty = array(
+			'source_path'       => '',
+			'variant_base_path' => '',
+			'variant_base_url'  => '',
+			'scope'             => '',
+		);
 		$clean = (string) preg_replace( '/[?#].*$/', '', trim( (string) $url ) );
 		if ( '' === $clean || 0 === strpos( $clean, 'data:' ) ) {
-			return '';
+			return $empty;
 		}
 
 		$roots   = array();
 		$uploads = wp_upload_dir();
 		if ( ! empty( $uploads['baseurl'] ) && ! empty( $uploads['basedir'] ) ) {
 			$roots[] = array(
-				'url' => trailingslashit( (string) $uploads['baseurl'] ),
-				'dir' => trailingslashit( (string) $uploads['basedir'] ),
+				'url'    => trailingslashit( (string) $uploads['baseurl'] ),
+				'dir'    => trailingslashit( (string) $uploads['basedir'] ),
+				'scope'  => 'uploads',
+				'bucket' => '',
 			);
 		}
-		if ( defined( 'WP_CONTENT_DIR' ) ) {
-			$c_url = function_exists( 'content_url' ) ? content_url() : '';
-			if ( '' !== $c_url ) {
-				$roots[] = array(
-					'url' => trailingslashit( (string) $c_url ),
-					'dir' => trailingslashit( WP_CONTENT_DIR ),
-				);
-			}
+		foreach ( self::get_theme_source_roots() as $theme_root ) {
+			$roots[] = array(
+				'url'    => $theme_root['url'],
+				'dir'    => trailingslashit( $theme_root['dir'] ),
+				'scope'  => 'theme',
+				'bucket' => $theme_root['bucket'],
+			);
 		}
 
 		$norm_clean = (string) preg_replace( '#^https?://#i', '//', $clean );
+		$cache      = self::get_cache_dir_info();
 
 		foreach ( $roots as $root ) {
 			$norm_base = (string) preg_replace( '#^https?://#i', '//', $root['url'] );
-			$url_path  = (string) parse_url( $root['url'], PHP_URL_PATH );
+			$url_path  = (string) wp_parse_url( $root['url'], PHP_URL_PATH );
 			$rel       = '';
 
 			if ( 0 === strpos( $norm_clean, $norm_base ) ) {
@@ -1207,18 +1515,51 @@ class Eosite_Lio_Engine {
 			}
 
 			$rel = rawurldecode( ltrim( str_replace( '\\', '/', $rel ), '/' ) );
-			if ( '' === $rel || false !== strpos( $rel, '..' ) ) {
+			if ( '' === $rel || preg_match( '#(^|/)\.\.(?:/|$)#', $rel ) ) {
 				continue;
 			}
 
 			$base_real = realpath( rtrim( $root['dir'], '/\\' ) );
 			$file_real = realpath( $root['dir'] . $rel );
-			if ( false !== $base_real && false !== $file_real && is_file( $file_real ) && 0 === strpos( trailingslashit( $file_real ), trailingslashit( $base_real ) ) ) {
-				return $file_real;
+			if ( false === $base_real || false === $file_real || ! is_file( $file_real ) ) {
+				continue;
 			}
+			$base_norm = trailingslashit( str_replace( '\\', '/', $base_real ) );
+			$file_norm = str_replace( '\\', '/', $file_real );
+			if ( 0 !== strpos( $file_norm, $base_norm ) ) {
+				continue;
+			}
+
+			if ( 'uploads' === $root['scope'] ) {
+				return array(
+					'source_path'       => $file_norm,
+					'variant_base_path' => $file_norm,
+					'variant_base_url'  => $clean,
+					'scope'             => 'uploads',
+				);
+			}
+
+			$encoded_rel = implode( '/', array_map( 'rawurlencode', explode( '/', $rel ) ) );
+			return array(
+				'source_path'       => $file_norm,
+				'variant_base_path' => '' !== $cache['basedir'] ? ( trailingslashit( $cache['basedir'] ) . $root['bucket'] . '/' . $rel ) : '',
+				'variant_base_url'  => '' !== $cache['baseurl'] ? ( trailingslashit( $cache['baseurl'] ) . $root['bucket'] . '/' . $encoded_rel ) : '',
+				'scope'             => 'theme',
+			);
 		}
 
-		return '';
+		return $empty;
+	}
+
+	/**
+	 * Resolve a local upload or active-theme URL to a verified disk path.
+	 *
+	 * @param string $url Source image URL.
+	 * @return string Verified absolute file path, or empty string if external/unsafe.
+	 */
+	public static function resolve_local_url_to_path( $url ) {
+		$info = self::resolve_local_url_info( $url );
+		return isset( $info['source_path'] ) ? (string) $info['source_path'] : '';
 	}
 
 	/**
@@ -1360,7 +1701,8 @@ class Eosite_Lio_Engine {
 
 					$src_raw  = (string) ( $src_m[1] ?? '' );
 					$src      = (string) preg_replace( '/\?.*$/', '', $src_raw );
-					$src_path = self::resolve_local_url_to_path( $src );
+					$src_info = self::resolve_local_url_info( $src );
+					$src_path = isset( $src_info['source_path'] ) ? (string) $src_info['source_path'] : '';
 
 					if ( $add_cls && '' !== $src_path ) {
 						$has_w = false !== stripos( $img_tag, ' width=' );
@@ -1422,26 +1764,32 @@ class Eosite_Lio_Engine {
 							if ( ! preg_match( '/\.(?:jpe?g|png)$/i', $cand_url ) ) {
 								continue;
 							}
-							$abs = self::resolve_local_url_to_path( $cand_url );
-							if ( '' === $abs ) {
+							$c_info = self::resolve_local_url_info( $cand_url );
+							$v_path = (string) ( $c_info['variant_base_path'] ?? '' );
+							$v_url  = (string) ( $c_info['variant_base_url'] ?? '' );
+							if ( '' === $v_path || '' === $v_url ) {
 								continue;
 							}
 							$sfx = '' !== $desc ? ( ' ' . esc_attr( $desc ) ) : '';
-							if ( ! $skip_avif && file_exists( $abs . '.avif' ) ) {
-								$avif_entries[] = esc_url( $cand_url . '.avif' ) . $sfx;
+							if ( ! $skip_avif && file_exists( $v_path . '.avif' ) ) {
+								$avif_entries[] = esc_url( $v_url . '.avif' ) . $sfx;
 							}
-							if ( ! $skip_webp && file_exists( $abs . '.webp' ) ) {
-								$webp_entries[] = esc_url( $cand_url . '.webp' ) . $sfx;
+							if ( ! $skip_webp && file_exists( $v_path . '.webp' ) ) {
+								$webp_entries[] = esc_url( $v_url . '.webp' ) . $sfx;
 							}
 						}
 					}
 
 					if ( empty( $avif_entries ) && empty( $webp_entries ) && '' !== $src_path ) {
-						if ( ! $skip_avif && file_exists( $src_path . '.avif' ) ) {
-							$avif_entries[] = esc_url( $src . '.avif' );
-						}
-						if ( ! $skip_webp && file_exists( $src_path . '.webp' ) ) {
-							$webp_entries[] = esc_url( $src . '.webp' );
+						$v_path = (string) ( $src_info['variant_base_path'] ?? '' );
+						$v_url  = (string) ( $src_info['variant_base_url'] ?? '' );
+						if ( '' !== $v_path && '' !== $v_url ) {
+							if ( ! $skip_avif && file_exists( $v_path . '.avif' ) ) {
+								$avif_entries[] = esc_url( $v_url . '.avif' );
+							}
+							if ( ! $skip_webp && file_exists( $v_path . '.webp' ) ) {
+								$webp_entries[] = esc_url( $v_url . '.webp' );
+							}
 						}
 					}
 
@@ -1508,23 +1856,25 @@ class Eosite_Lio_Engine {
 				$updated = (string) preg_replace_callback(
 					'/\b(background-image\s*:\s*)url\(\s*(["\']?)([^"\')\s]+\.(?:jpe?g|png))(?:\?[^"\')\s]*)?\2\s*\)/i',
 					static function ( $m ) use ( $inner_q ) {
-						$prop = $m[1];
-						$url  = $m[3];
-						$abs  = self::resolve_local_url_to_path( $url );
-						if ( '' === $abs ) {
+						$prop   = $m[1];
+						$url    = $m[3];
+						$info   = self::resolve_local_url_info( $url );
+						$v_path = (string) ( $info['variant_base_path'] ?? '' );
+						$v_url  = (string) ( $info['variant_base_url'] ?? '' );
+						if ( '' === $v_path || '' === $v_url ) {
 							return $m[0];
 						}
-						$has_avif = file_exists( $abs . '.avif' );
-						$has_webp = file_exists( $abs . '.webp' );
+						$has_avif = file_exists( $v_path . '.avif' );
+						$has_webp = file_exists( $v_path . '.webp' );
 						if ( ! $has_avif && ! $has_webp ) {
 							return $m[0];
 						}
 						$candidates = array();
 						if ( $has_avif ) {
-							$candidates[] = 'url(' . $inner_q . esc_url( $url . '.avif' ) . $inner_q . ') type(' . $inner_q . 'image/avif' . $inner_q . ')';
+							$candidates[] = 'url(' . $inner_q . esc_url( $v_url . '.avif' ) . $inner_q . ') type(' . $inner_q . 'image/avif' . $inner_q . ')';
 						}
 						if ( $has_webp ) {
-							$candidates[] = 'url(' . $inner_q . esc_url( $url . '.webp' ) . $inner_q . ') type(' . $inner_q . 'image/webp' . $inner_q . ')';
+							$candidates[] = 'url(' . $inner_q . esc_url( $v_url . '.webp' ) . $inner_q . ') type(' . $inner_q . 'image/webp' . $inner_q . ')';
 						}
 						$candidates[] = 'url(' . $inner_q . esc_url( $url ) . $inner_q . ') 1x';
 
@@ -1613,10 +1963,23 @@ class Eosite_Lio_Engine {
 			'enabled' => $ok ? (bool) $enable : (bool) $status['enabled'],
 			'message' => $ok
 				? ( $enable
-					? __( 'Zero-PHP Apache/LiteSpeed rewrite rules enabled in wp-content/uploads/.htaccess.', 'eosite-local-image-optimizer' )
-					: __( 'Zero-PHP Apache/LiteSpeed rewrite rules removed from wp-content/uploads/.htaccess.', 'eosite-local-image-optimizer' ) )
-				: __( 'Could not update wp-content/uploads/.htaccess.', 'eosite-local-image-optimizer' ),
+					? __( 'Zero-PHP Apache/LiteSpeed rewrite rules enabled in uploads/.htaccess.', 'eosite-local-image-optimizer' )
+					: __( 'Zero-PHP Apache/LiteSpeed rewrite rules removed from uploads/.htaccess.', 'eosite-local-image-optimizer' ) )
+				: __( 'Could not update uploads/.htaccess.', 'eosite-local-image-optimizer' ),
 		);
+	}
+
+	/**
+	 * Determine the public URL path prefix for wp_upload_dir() cleanly using wp_parse_url().
+	 *
+	 * @return string
+	 */
+	private static function get_uploads_url_path() {
+		$uploads  = wp_upload_dir();
+		$baseurl  = isset( $uploads['baseurl'] ) ? (string) $uploads['baseurl'] : '';
+		$url_path = '' !== $baseurl ? (string) wp_parse_url( $baseurl, PHP_URL_PATH ) : '';
+		$trimmed  = trim( $url_path, '/' );
+		return '' !== $trimmed ? '/' . $trimmed : '/wp-content/uploads';
 	}
 
 	/**
@@ -1664,8 +2027,10 @@ class Eosite_Lio_Engine {
 	 * @return string
 	 */
 	public static function get_nginx_rewrite_rules() {
+		$uploads_path = self::get_uploads_url_path();
 		return "# EOSITE Local Image Optimizer — Nginx Next-Gen Image Delivery\n"
 			. "# Ensure mime.types includes: image/avif avif; image/webp webp;\n"
+			. "# Note: Theme folder variants stored in eosite-lio-cache/ are served via <picture> & image-set().\n"
 			. "# Place in http {} block:\n"
 			. "map \$http_accept \$eosite_img_ext {\n"
 			. "  default \"\";\n"
@@ -1673,7 +2038,7 @@ class Eosite_Lio_Engine {
 			. "  \"~*image/webp\" \".webp\";\n"
 			. "}\n\n"
 			. "# Place inside server {} block:\n"
-			. "location ~* ^/wp-content/(?:uploads|themes)/.+\\.(jpe?g|png)$ {\n"
+			. 'location ~* ^' . preg_quote( $uploads_path, '~' ) . "/.+\\.(jpe?g|png)$ {\n"
 			. "  add_header Vary Accept;\n"
 			. "  try_files \$uri\$eosite_img_ext \$uri =404;\n"
 			. '}';
@@ -1685,20 +2050,22 @@ class Eosite_Lio_Engine {
 	 * @return string
 	 */
 	public static function get_caddy_rewrite_rules() {
+		$uploads_path = self::get_uploads_url_path();
 		return "# EOSITE Local Image Optimizer — Caddy v2\n"
+			. "# Note: Theme folder variants stored in eosite-lio-cache/ are served via <picture> & image-set().\n"
 			. "@eosite_avif {\n"
-			. "  path_regexp img ^/wp-content/.+\\.(jpe?g|png)$\n"
+			. '  path_regexp img ^' . $uploads_path . "/.+\\.(jpe?g|png)$\n"
 			. "  header Accept *image/avif*\n"
 			. "  file {path}.avif\n"
 			. "}\n"
 			. "rewrite @eosite_avif {path}.avif\n\n"
 			. "@eosite_webp {\n"
-			. "  path_regexp img ^/wp-content/.+\\.(jpe?g|png)$\n"
+			. '  path_regexp img ^' . $uploads_path . "/.+\\.(jpe?g|png)$\n"
 			. "  header Accept *image/webp*\n"
 			. "  file {path}.webp\n"
 			. "}\n"
 			. "rewrite @eosite_webp {path}.webp\n"
-			. "header /wp-content/* Vary Accept";
+			. 'header ' . $uploads_path . '/* Vary Accept';
 	}
 
 	/**
@@ -1707,11 +2074,12 @@ class Eosite_Lio_Engine {
 	 * @return string
 	 */
 	public static function get_cloudflare_guidance() {
+		$uploads_path = self::get_uploads_url_path();
 		return "# Cloudflare CDN Setup (when using Server Rewrite Rules instead of <picture>)\n"
 			. "1. If using <picture> delivery (default): works automatically on all Cloudflare plans.\n"
 			. "2. If using Server Rewrite Rules (.htaccess / Nginx / Caddy):\n"
 			. "   - Enable Cloudflare 'Vary for Images' (Pro/Business) OR add a Cache Rule\n"
-			. "     to respect Vary: Accept on /wp-content/uploads/*.jpg|jpeg|png.\n"
+			. '     to respect Vary: Accept on ' . $uploads_path . "/*.jpg|jpeg|png.\n"
 			. "   - Disable Cloudflare Polish if you want 100% deterministic local AVIF/WebP.";
 	}
 }

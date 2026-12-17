@@ -116,7 +116,7 @@ class Eosite_Lio_Cli {
 	}
 
 	/**
-	 * Optimize static images inside active theme and configured wp-content folders.
+	 * Optimize static images inside active theme and approved uploads subfolders (theme variants stored in uploads/eosite-lio-cache/).
 	 *
 	 * ## OPTIONS
 	 *
