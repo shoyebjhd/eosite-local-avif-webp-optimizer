@@ -8,7 +8,8 @@
 
 **100% local WordPress AVIF and WebP optimizer** powered by native PHP **Imagick** or **GD** codecs—with **zero monthly image credits, zero MB caps, zero API keys, and zero external cloud roundtrips**.
 
-- **Direct WordPress Install ZIP (v3.1.1):** [`eosite-local-image-optimizer.zip`](https://github.com/shoyebjhd/eosite-local-avif-webp-optimizer/releases/latest/download/eosite-local-image-optimizer.zip)
+- **WordPress.org Plugin Directory:** [`wordpress.org/plugins/eosite-local-image-optimizer`](https://wordpress.org/plugins/eosite-local-image-optimizer/)
+- **Direct WordPress.org Install ZIP (v3.1.1):** [`eosite-local-image-optimizer.latest-stable.zip`](https://downloads.wordpress.org/plugin/eosite-local-image-optimizer.latest-stable.zip) ([GitHub Release](https://github.com/shoyebjhd/eosite-local-avif-webp-optimizer/releases/latest/download/eosite-local-image-optimizer.zip))
 - **Try Live in Browser (WordPress Playground):** [Launch Interactive Demo](https://playground.wordpress.net/?blueprint-url=https://raw.githubusercontent.com/shoyebjhd/eosite-local-avif-webp-optimizer/main/.wordpress-org/blueprints/blueprint.json)
 - **EOSITE Open-Source Hub:** [eosite.com/open-source/#eosite-local-image-optimizer](https://eosite.com/open-source/#eosite-local-image-optimizer)
 - **Plugin Slug / Text Domain:** `eosite-local-image-optimizer`
