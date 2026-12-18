@@ -1,0 +1,11 @@
+.git
+.github
+.gitignore
+.gitattributes
+.distignore
+.wordpress-org
+.DS_Store
+Thumbs.db
+README.md
+node_modules
+*.zip

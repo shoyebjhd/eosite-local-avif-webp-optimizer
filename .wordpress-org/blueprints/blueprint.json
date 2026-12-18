@@ -6,20 +6,12 @@
     "php": "8.3",
     "wp": "latest"
   },
-  "phpExtensionBundles": [
-    "kitchen-sink"
-  ],
-  "features": {
-    "networking": true
-  },
   "steps": [
     {
       "step": "installPlugin",
       "pluginData": {
-        "resource": "git:directory",
-        "url": "https://github.com/shoyebjhd/eosite-local-avif-webp-optimizer",
-        "ref": "main",
-        "path": "/"
+        "resource": "wordpress.org/plugins",
+        "slug": "eosite-local-image-optimizer"
       },
       "options": {
         "activate": true

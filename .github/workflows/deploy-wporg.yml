@@ -1,0 +1,40 @@
+name: Deploy to WordPress.org SVN
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Plugin release version (must match Stable tag, e.g. 3.1.1)'
+        required: true
+        default: '3.1.1'
+        type: string
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  deploy:
+    name: Deploy to WordPress.org
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate PHP syntax before SVN push
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          coverage: none
+
+      - name: PHP Lint Gate
+        run: |
+          find . -path './.git' -prune -o -name '*.php' -print0 | xargs -0 -n1 php -l
+
+      - name: Deploy to WordPress.org Plugin Directory
+        uses: 10up/action-wordpress-plugin-deploy@stable
+        env:
+          SVN_USERNAME: ${{ secrets.SVN_USERNAME || 'abdullahalshoyeb' }}
+          SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
+          SLUG: eosite-local-image-optimizer
+          ASSETS_DIR: .wordpress-org
+          VERSION: ${{ inputs.version }}
